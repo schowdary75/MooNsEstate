@@ -220,7 +220,7 @@ export function PipelinePage() {
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative w-36 sm:w-72">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search deals, accounts, owners…" className="pl-9" />
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search deals, accounts, owners" placeholder="Search" className="pl-9" />
           </div>
           <Button asChild><Link to="/opportunities"><Target /><span className="max-sm:sr-only">Manage opportunities</span></Link></Button>
         </div>
@@ -235,7 +235,7 @@ export function PipelinePage() {
           <div><CardTitle>Unable to load the pipeline.</CardTitle><Button className="mt-4" variant="outline" onClick={() => query.refetch()}>Retry</Button></div>
         </CardContent></Card>
       ) : (
-        <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="relative w-full overflow-x-auto pb-4">
           <div className="flex min-w-max gap-4">
             {pipelineStages.map((stage) => (
               <PipelineColumn
