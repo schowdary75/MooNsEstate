@@ -61,7 +61,7 @@ describe("ModulePage", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument()
   })
 
-  it("opens the create form from the primary action", async () => {
+  it("opens the create form and validates required lead fields", async () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -78,5 +78,8 @@ describe("ModulePage", () => {
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "New Lead" })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Save record" }))
+    expect(await screen.findByText("Name is required")).toBeInTheDocument()
   })
 })
