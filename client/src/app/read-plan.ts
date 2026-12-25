@@ -127,14 +127,20 @@ async function cad(file: File) {
     const { default: Parser } = await import("dxf-parser")
     entities = new Parser().parseSync(await file.text())?.entities || []
   } else {
-    const { LibreDwg, Dwg_File_Type } = await import("@mlightcad/libredwg-web")
-    const lib = await LibreDwg.create(base)
-    const ptr = lib.dwg_read_data(await file.arrayBuffer(), Dwg_File_Type.DWG)
-    if (!ptr) throw Error("Cannot decode this DWG. Export model space to DXF.")
+    const bytes = await file.arrayBuffer()
+    const worker = new Worker(new URL("./dwg.worker.ts", import.meta.url), { type: "module" })
+    let timeout: number | undefined
     try {
-      entities = lib.convert(ptr).entities
+      entities = await new Promise<import("./dwg").DrawingEntity[]>((resolve, reject) => {
+        const fail = () => reject(new Error("Cannot decode this DWG. Export model space to DXF."))
+        worker.onmessage = ({ data }) => (Array.isArray(data) ? resolve(data) : fail())
+        worker.onerror = fail
+        timeout = window.setTimeout(fail, 45000)
+        worker.postMessage(bytes, [bytes])
+      })
     } finally {
-      lib.dwg_free(ptr)
+      clearTimeout(timeout)
+      worker.terminate()
     }
   }
   const lines: Point[][] = [],

@@ -6,7 +6,6 @@ import path from "path"
 
 function planAssets() {
   const assets: Record<string, string> = {
-    "libredwg-web.wasm": "@mlightcad/libredwg-web/wasm/libredwg-web.wasm",
     "web-ifc.wasm": "web-ifc/web-ifc.wasm",
     "worker.min.js": "tesseract.js/dist/worker.min.js",
     "tesseract-core-lstm.wasm.js": "tesseract.js-core/tesseract-core-lstm.wasm.js",
@@ -36,6 +35,7 @@ function planAssets() {
   }
 }
 export default defineConfig({
+  optimizeDeps: { include: ["@node-projects/acad-ts"] },
   plugins: [
     {
       name: "local-plan-assets",

@@ -3,6 +3,7 @@ import * as T from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { Minus, Plus, RotateCcw, Maximize, Layers3 } from "lucide-react"
+import { architecture, lots } from "./architecture"
 import { buildFromPlan, buildProperty, type Unit3D } from "./property-model"
 
 function release(group: T.Object3D) {
@@ -33,6 +34,9 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
   const actions = useRef<(command: string) => void>(() => {})
   const model = interior ? selected.modelUrl : null
   const mapped = !!selected.footprint?.length
+  const [simple, setSimple] = useState(false)
+  const towers = !interior && !units.some((u) => /plot|villa|land parcel/i.test(u.kind + " " + u.unitType))
+  const detailed = towers && !simple
   const signature = JSON.stringify([
     units.map((u) => [
       u.id,
@@ -45,6 +49,7 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
       u.unitType,
       u.bedrooms,
     ]),
+    detailed,
     selected.id,
     visible,
     interior,
@@ -83,13 +88,16 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
     sun.shadow.bias = -0.0004
     scene.add(sun, new T.HemisphereLight(0xf2f7ff, 0xffebd5, 1.88))
     const mode = (mapped ? "plan" : "") + (interior ? "unit" : "project")
-    const { group, parts, mesh } = (mapped ? buildFromPlan : buildProperty)(
-      interior ? [selected] : units,
-      selected,
-      interior,
-      new Set(visible),
-      cut,
-    )
+    const site = detailed ? architecture(lots(units, mapped), selected, new Set(visible), cut) : null
+    const { group, parts, mesh } =
+      site ||
+      (mapped ? buildFromPlan : buildProperty)(
+        interior ? [selected] : units,
+        selected,
+        interior,
+        new Set(visible),
+        cut,
+      )
     const render = () => renderer.render(scene, camera)
     let span = 1
     const resize = () => {
@@ -107,7 +115,14 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
       const previous = restore && last.current?.mode === mode ? last.current : null
       controls.target.set(0, 0, 0)
       camera.position
-        .copy(previous?.direction || (interior ? new T.Vector3(4, 12, 9) : new T.Vector3(5, 5, 10)))
+        .copy(
+          previous?.direction ||
+            (interior
+              ? new T.Vector3(4, 12, 9)
+              : detailed
+                ? new T.Vector3(5, 4.8, 12)
+                : new T.Vector3(5, 5, 10)),
+        )
         .normalize()
         .multiplyScalar(span * 2)
       camera.zoom = previous?.zoom || 1
@@ -121,7 +136,7 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
       if (bounds.isEmpty()) throw Error()
       group.position.sub(bounds.getCenter(new T.Vector3()))
       const size = bounds.getSize(new T.Vector3())
-      span = Math.max(0.1, size.length() * (interior ? 1.04 : 1.11))
+      span = Math.max(0.1, size.length() * (interior ? 1.04 : detailed ? 0.99 : 1.11))
       sun.position
         .set(-4, 9, 5)
         .normalize()
@@ -187,6 +202,16 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
         ),
         camera,
       )
+      if (site) {
+        const hit = ray.intersectObjects(site.shells, false)[0]
+        // Broad floor shells keep pointer movement independent of the number of window panes.
+        if (e.type === "pointerup") {
+          const detail = ray.intersectObject(site.mesh, false)[0]
+          if (detail?.instanceId !== undefined && (!hit || detail.distance < hit.distance))
+            return site.mesh.userData.owners[detail.instanceId] as Unit3D | undefined
+        }
+        return hit?.object.userData.unit as Unit3D | undefined
+      }
       if (mapped)
         return ray.intersectObjects(group.children, false)[0]?.object.userData.unit as Unit3D | undefined
       const hit = ray.intersectObject(mesh, false)[0]
@@ -247,7 +272,7 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
             : mapped
               ? interior
                 ? "Imported footprint · indicative wall height"
-                : "Plan footprints · " +
+                : (detailed ? "Illustrative façade · " : "Plan footprints · ") +
                   units.filter(
                     (u) => u.footprint && visible.includes(u.id) && (!cut || u.level <= selected.level),
                   ).length +
@@ -259,6 +284,16 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
                 : "Schematic site · live availability")}
       </div>
       {issue && <div className="unavailable">{issue}</div>}
+      {towers && (
+        <button
+          type="button"
+          className="act model-style"
+          aria-pressed={simple}
+          onClick={() => setSimple(!simple)}
+        >
+          {simple ? "Building view" : "Status view"}
+        </button>
+      )}
       <div className="controls">
         {!interior && (
           <button className="act" aria-pressed={cut} onClick={() => setCut(!cut)}>
