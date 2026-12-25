@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Building2, Mail, MapPin, Phone, Plus, ShieldCheck } from "lucide-react"
@@ -98,6 +99,7 @@ export function DevelopersPage() {
     <div className="space-y-6">
       <section className="page-line">
         <h1>Builders & developers</h1>
+        <PageTabs />
         {canManage && <Button onClick={() => { setEditing(null); setForm(emptyForm); setOpen(true) }}><Plus /> Add builder</Button>}
       </section>
 

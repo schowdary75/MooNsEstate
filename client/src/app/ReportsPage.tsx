@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import {Attribution} from "./Stock"
 import { useQuery } from "@tanstack/react-query"
 import {
@@ -52,6 +53,7 @@ export function ReportsPage() {
     <div className="space-y-6">
       <div className="page-line">
         <h2>Reports & analytics</h2>
+        <PageTabs />
         <div className="flex flex-wrap gap-2 print:hidden">
           <Button variant="outline" onClick={() => analytics.refetch()}><RefreshCw /><span className="max-sm:sr-only">Refresh</span></Button>
           <Button variant="outline" onClick={exportReport} disabled={!analytics.data}><Download /><span className="max-sm:sr-only">Export data</span></Button>

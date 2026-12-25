@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import {useSearchParams} from "react-router"
 import {useData} from "./desk"
 import {Stock,ProjectRecords} from "./Stock"
@@ -282,22 +283,17 @@ export function ProjectsPage() {
     ]
     return (
       <div className="space-y-2">
-        {!params.has("unit")&&<><header className="project-line">
-          <Button variant="ghost" size="sm" aria-label="All projects" onClick={() => setSelectedProjectId("")}><ArrowLeft /><span className="hidden lg:inline">All projects</span></Button>
-          <h1 className="truncate font-semibold text-lg" title={selectedProject.name}>{selectedProject.name}</h1>
-          <span className="hidden md:block truncate text-sm text-muted-foreground">{selectedProject.location || selectedProject.address}</span>
-          <Button size="sm" variant="outline" aria-expanded={totals} onClick={()=>showTotals(!totals)} className="ml-auto">Totals {totals?"−":"+"}</Button>
-          {canManage && <Button size="sm" aria-label="Generate inventory" onClick={() => {setPreview(null);setGeneratorOpen(true)}}><Sparkles /><span className="hidden sm:inline">Generate inventory</span></Button>}
-        </header>
-        {totals&&<div><p className="text-sm mb-2">{selectedProject.builder || "Independent project"} · {selectedProject.reraId || "RERA not recorded"} · {selectedProject.location || selectedProject.address}</p><section className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
-          {metrics.map(([label, value]) => <Card key={String(label)}><CardContent className="px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</p><p className="mt-1 text-base font-semibold">{value}</p></CardContent></Card>)}
-        </section></div>}</>}
-
         <Tabs value={params.get("section")||"inventory"} onValueChange={v=>{const p=new URLSearchParams(params);p.set("section",v);p.delete("unit");update(p)}} className="gap-2">
-          <TabsList className="h-auto w-full justify-start overflow-x-auto bg-zinc-100 p-1">
+        <header className="project-line">
+        {!params.has("unit")&&<>
+          <Button variant="ghost" size="sm" aria-label="All projects" onClick={() => setSelectedProjectId("")}><ArrowLeft /><span className="hidden min-[1600px]:inline">All projects</span></Button>
+          <h1 className="truncate font-semibold text-lg" title={selectedProject.name}>{selectedProject.name}</h1>
+          <span className="hidden min-[1650px]:block truncate text-sm text-muted-foreground">{selectedProject.location || selectedProject.address}</span>
+        </>}
+          <TabsList className="project-tabs h-auto min-w-0 justify-start overflow-x-auto bg-zinc-100 p-1">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="inventory">Availability</TabsTrigger>
-            <TabsTrigger value="floors">Floor register</TabsTrigger>
+            <TabsTrigger value="floors">Floors</TabsTrigger>
             <TabsTrigger value="pricing">Pricing</TabsTrigger>
             <TabsTrigger value="media">Media</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
@@ -305,6 +301,16 @@ export function ProjectsPage() {
             <TabsTrigger value="collections">Collections</TabsTrigger>
             <TabsTrigger value="audit">Audit</TabsTrigger>
           </TabsList>
+        {!params.has("unit")&&<>
+          <Button size="sm" variant="outline" aria-expanded={totals} onClick={()=>showTotals(!totals)} className="ml-auto">Totals {totals?"−":"+"}</Button>
+          {canManage && <Button size="sm" aria-label="Generate inventory" onClick={() => {setPreview(null);setGeneratorOpen(true)}}><Sparkles /><span className="hidden min-[1450px]:inline">Generate inventory</span></Button>}
+        </>}</header>
+        {!params.has("unit")&&totals&&<div><p className="text-sm mb-2">{selectedProject.builder || "Independent project"} · {selectedProject.reraId || "RERA not recorded"} · {selectedProject.location || selectedProject.address}</p><section className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+          {metrics.map(([label, value]) => <Card key={String(label)}><CardContent className="px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</p><p className="mt-1 text-base font-semibold">{value}</p></CardContent></Card>)}
+        </section></div>}
+
+
+
           <TabsContent value="overview">
             <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
               <Card><CardHeader><CardTitle>Project brief</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p>{selectedProject.description || "Add a project description, amenities and positioning statement for the sales team."}</p><p><strong>Builder:</strong> {selectedProject.builder || "—"}</p><p><strong>Location:</strong> {selectedProject.location || "—"}</p><p><strong>RERA:</strong> {selectedProject.reraId || "—"}</p></CardContent></Card>
@@ -380,6 +386,7 @@ export function ProjectsPage() {
     <div className="space-y-6">
       <section className="page-line">
         <h1>Projects and availability</h1>
+        <PageTabs />
         {actions?.includes("properties.write") && <Button onClick={() => setCreateOpen(true)}><Plus /> New project</Button>}
       </section>
       <div className="relative max-w-lg"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search project, builder, location or RERA…" value={search} onChange={(event) => setSearch(event.target.value)} /></div>

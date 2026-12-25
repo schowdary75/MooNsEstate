@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -322,6 +323,7 @@ export function FollowupsPage() {
       {/* Header Bar */}
       <div className="page-line">
         <h1>Lead Follow-Ups</h1>
+        <PageTabs />
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => refetch()} className="gap-2">
             <RefreshCw className="size-4" /><span className="max-sm:sr-only">Refresh</span>

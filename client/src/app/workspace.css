@@ -304,3 +304,104 @@
     display: none;
   }
 }
+
+.estate-workspace .page-line > .workspace-tabs {
+  margin: 0 auto 0 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  scrollbar-width: none;
+}
+.estate-workspace .page-line > .workspace-tabs a {
+  padding: 6px 10px;
+}
+.estate-workspace .project-line .project-tabs {
+  flex: 1;
+  scrollbar-width: none;
+}
+.estate-workspace .project-line .project-tabs button {
+  flex: 1 0 auto;
+}
+.mobile-tabs {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .estate-workspace .page-line > .workspace-tabs {
+    display: none;
+  }
+  .mobile-tabs {
+    display: inline-flex;
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    background: #f1f2f4;
+    border-radius: 7px;
+    flex-shrink: 0;
+  }
+  .mobile-tabs select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+  }
+  .mobile-tabs:focus-within {
+    outline: 2px solid #5068d7;
+  }
+}
+@media (max-width: 1199px) {
+  .estate-workspace .project-line:has(h1) {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+  }
+  .estate-workspace .project-line h1 {
+    max-width: none;
+  }
+  .estate-workspace .project-line > span {
+    display: none;
+  }
+  .estate-workspace .project-line .project-tabs {
+    grid-row: 2;
+    grid-column: 1/-1;
+    width: 100%;
+  }
+}
+
+.estate-workspace .page-line > .workspace-tabs {
+  width: max-content;
+  flex-basis: max-content;
+}
+.estate-workspace .workspace-tabs [hidden] {
+  display: none;
+}
+.extra-tabs {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.extra-tabs select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+.extra-tabs:hover,
+.extra-tabs:focus-within {
+  background: white;
+  border-radius: 7px;
+  box-shadow: 0 1px 4px #0002;
+}
+.estate-workspace .project-line .project-tabs button {
+  padding-inline: 6px;
+  font-size: 13px;
+}
+@media (max-width: 1350px) {
+  .estate-workspace .page-line > .workspace-tabs a {
+    padding-inline: 7px;
+  }
+}

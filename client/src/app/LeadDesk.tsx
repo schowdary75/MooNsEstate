@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { FilterMenu, type FilterValue } from "@/components/ui/filter-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -265,6 +266,7 @@ export function LeadDesk({ classic }: { classic: () => void }) {
           <h2>Leads</h2>
           <span className="count">{leads.length}</span>
         </div>
+        <PageTabs />
         <div className="actions">
           <Popover>
             <PopoverTrigger asChild>

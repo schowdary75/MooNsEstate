@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useSearchParams } from "react-router"
 import { LockKeyhole, ShieldCheck, UsersRound } from "lucide-react"
 import { useAction, useData } from "./desk"
@@ -39,6 +40,8 @@ export default function Access() {
   if (roles.isError || members.isError) return <p role="alert">Could not load team access.</p>
   return (
     <section className="space-y-5">
+      {mode !== "Legacy roles" && <header className="page-line"><h2>Team access</h2>
+        <PageTabs /></header>}
       {mode === "Permissions" ? (
         <div className="bg-white border rounded-xl overflow-hidden shadow-sm">
           <div className="flex gap-3 items-center border-b p-5">

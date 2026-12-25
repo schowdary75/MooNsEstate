@@ -338,8 +338,7 @@ export function AppShell() {
         </header>
 
         <main className="w-full min-w-0 px-3 py-2 sm:px-5 sm:py-3">
-          <WorkspaceTabs/>
-          <Outlet />
+          <Outlet context={{tabs:<WorkspaceTabs/>}} />
         </main>
       </div>
 

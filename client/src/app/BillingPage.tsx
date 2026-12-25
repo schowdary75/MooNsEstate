@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { Check, CreditCard, Gauge, Users } from "lucide-react"
 import { toast } from "sonner"
@@ -56,16 +57,10 @@ export function BillingPage() {
     <div className="space-y-6">
       <header className="page-line">
         <h1>Plan and usage</h1>
+        <PageTabs />
         {active && (
-          <Card className="min-w-72">
-            <CardContent className="flex items-center justify-between p-4">
-              <div>
-                <p className="text-xs uppercase text-muted-foreground">Current plan</p>
-                <p className="font-semibold">{active.plan.name}</p>
-              </div>
-              <Badge className="capitalize">{active.status}</Badge>
-            </CardContent>
-          </Card>
+          <div className="text-sm"><span className="hidden xl:inline text-muted-foreground">Current plan</span>
+            <strong>{active.plan.name}</strong><Badge className="capitalize">{active.status}</Badge></div>
         )}
       </header>
 

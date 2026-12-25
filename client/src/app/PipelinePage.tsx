@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -217,6 +218,7 @@ export function PipelinePage() {
     <div className="space-y-6">
       <div className="page-line">
         <h2>Deal pipeline</h2>
+        <PageTabs />
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative w-36 sm:w-72">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

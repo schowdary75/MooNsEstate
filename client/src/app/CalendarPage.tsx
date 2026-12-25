@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
@@ -53,6 +54,7 @@ export function CalendarPage() {
     <div className="space-y-6">
       <div className="page-line">
         <h2>Calendar</h2>
+        <PageTabs />
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => query.refetch()}><RefreshCw /><span className="max-sm:sr-only">Refresh</span></Button>
           <Button variant="outline" onClick={() => setMonth(startOfMonth(new Date()))}>Today</Button>

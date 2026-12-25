@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -234,6 +235,7 @@ function LeadsIntelligence({ desk }: { desk: () => void }) {
       {/* Top Header */}
       <div className="page-line">
         <h1>Leads Intelligence</h1>
+        <PageTabs />
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={desk}>Lead desk</Button>
           <Button variant="outline" onClick={() => refetch()} className="gap-2">

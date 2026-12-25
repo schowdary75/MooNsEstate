@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
@@ -111,6 +112,7 @@ export function OperationsDashboardPage() {
     <div className="space-y-7">
       <section className="page-line period-line">
         <h1>Business performance</h1>
+        <PageTabs />
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-xs font-semibold"><span className="max-lg:sr-only">From</span><Input className="mt-1 w-40" type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
           <label className="text-xs font-semibold"><span className="max-lg:sr-only">To</span><Input className="mt-1 w-40" type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>

@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useMemo, useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { CheckCircle2, CircleAlert, GitMerge, KeyRound, Save } from "lucide-react"
@@ -136,6 +137,7 @@ export function IntegrationsPage() {
   return (
     <div className="space-y-6">
       <header className="page-line"><h1>Integration health</h1>
+        <PageTabs />
       </header>
       <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
         <div className="space-y-2">

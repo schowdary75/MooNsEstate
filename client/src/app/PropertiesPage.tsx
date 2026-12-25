@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { PropertyLeafletMap } from "./PropertyLeafletMap"
@@ -1574,6 +1575,7 @@ export function PropertiesPage() {
       {/* Top Header */}
       <div className="page-line">
         <h1>Property inventory</h1>
+        <PageTabs />
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => refetch()} className="gap-2">
             <RefreshCw className="size-4" /><span className="max-sm:sr-only">Refresh</span></Button>

@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { BarChart3, IndianRupee, Megaphone, RefreshCw, Target, Users } from "lucide-react"
@@ -93,6 +94,7 @@ export function MetaAcquisitionPage() {
     <div className="space-y-6">
       <header className="page-line period-line">
         <h1>Campaign attribution</h1>
+        <PageTabs />
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-xs font-semibold"><span className="max-lg:sr-only">Since</span><Input type="date" value={since} onChange={(event) => setSince(event.target.value)} /></label>
           <label className="text-xs font-semibold"><span className="max-lg:sr-only">Until</span><Input type="date" value={until} onChange={(event) => setUntil(event.target.value)} /></label>

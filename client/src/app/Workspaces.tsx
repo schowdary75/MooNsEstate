@@ -1,6 +1,7 @@
-import { Link, useLocation } from "react-router"
+import { Link, useLocation, useNavigate } from "react-router"
 import { useEffect, useRef } from "react"
 import {
+  ChevronDown,
   House,
   UsersRound,
   Building2,
@@ -140,11 +141,29 @@ export function WorkspaceRail({ collapsed, close }: { collapsed?: boolean; close
 export function WorkspaceTabs() {
   const { active, pathname } = useWorkspaces()
   const ref = useRef<HTMLElement>(null)
+  const navigate = useNavigate()
   const { search } = useLocation()
   useEffect(() => {
-    const link = ref.current?.querySelector<HTMLElement>("[aria-current]")
-    if (link && ref.current) ref.current.scrollLeft = Math.max(0, link.offsetLeft - 36)
-  }, [pathname])
+    const nav = ref.current
+    if (!nav) return
+    function fitTabs() {
+      if (!nav || !nav.clientWidth) return
+      const links = Array.from(nav.querySelectorAll("a"))
+      const more = nav.querySelector<HTMLElement>(".extra-tabs")!
+      links.forEach((link) => (link.hidden = false))
+      more.hidden = true
+      if (nav.scrollWidth <= nav.clientWidth) return
+      more.hidden = false
+      for (const link of links.reverse()) {
+        if (nav.scrollWidth <= nav.clientWidth) break
+        if (!link.hasAttribute("aria-current")) link.hidden = true
+      }
+    }
+    const observer = new ResizeObserver(fitTabs)
+    observer.observe(nav)
+    fitTabs()
+    return () => observer.disconnect()
+  }, [pathname, search])
   if (
     !active ||
     active.tabs.length < 2 ||
@@ -158,18 +177,45 @@ export function WorkspaceTabs() {
           {label}
         </Link>
       ))}
+      <label className="extra-tabs" hidden>
+        More <ChevronDown size={14} />
+        <select aria-label="All workspace tabs" value={pathname} onChange={(e) => navigate(e.target.value)}>
+          {active.tabs.map(([url, title]) => (
+            <option key={url} value={url}>
+              {title}
+            </option>
+          ))}
+        </select>
+      </label>
     </nav>
   )
 }
 export function Crumbs() {
   const { active, pathname } = useWorkspaces()
+  const navigate = useNavigate()
   const label = active?.tabs.find(([url]) => url === pathname)?.[1]
   return (
     <>
       {active && (
-        <span className="hidden sm:inline text-muted-foreground font-normal">{active.title}　/</span>
+        <span className="hidden lg:inline text-muted-foreground font-normal">{active.title}　/</span>
       )}
-      {pathname === "/" ? "Dashboard" : label}
+      <span className="truncate">{pathname === "/" ? "Dashboard" : label}</span>
+      {active && active.tabs.length > 1 && (
+        <span className="mobile-tabs">
+          <ChevronDown size={16} />
+          <select
+            aria-label={active.title + " tabs"}
+            value={pathname}
+            onChange={(e) => navigate(e.target.value)}
+          >
+            {active.tabs.map(([url, title]) => (
+              <option key={url} value={url}>
+                {title}
+              </option>
+            ))}
+          </select>
+        </span>
+      )}
     </>
   )
 }

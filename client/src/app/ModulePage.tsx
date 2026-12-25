@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { zodResolver } from "@hookform/resolvers/zod"
@@ -359,6 +360,7 @@ export function ModulePage({ module }: { module: ModuleConfig }) {
     <div className="space-y-6">
       <div className="page-line">
         <h2>{module.label}</h2>
+        <PageTabs />
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => query.refetch()} disabled={query.isFetching}>
             <RefreshCw className={query.isFetching ? "animate-spin" : ""} /><span className="max-sm:sr-only">Refresh</span>
@@ -373,13 +375,13 @@ export function ModulePage({ module }: { module: ModuleConfig }) {
             </>
           )}
           {!module.readOnly && (
-            <Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus /> Add<span className="max-sm:sr-only"> {module.singular}</span></Button>
+            <Button aria-label={"Add "+module.singular} onClick={() => { setEditing(null); setFormOpen(true) }}><Plus /> Add<span className="max-sm:sr-only"> {module.singular}</span></Button>
           )}
         </div>
       </div>
 
       <Card className="editorial-shadow overflow-hidden border-black/10 bg-white">
-        <CardHeader className="border-b border-black/10 pb-5">
+        <CardHeader className="border-b border-black/10 py-2 px-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-3">
@@ -393,7 +395,7 @@ export function ModulePage({ module }: { module: ModuleConfig }) {
                   </>
                 )}
               </div>
-              <CardDescription className="mt-1">Live data from the {module.label} service</CardDescription>
+
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
               <div className="relative min-w-64">

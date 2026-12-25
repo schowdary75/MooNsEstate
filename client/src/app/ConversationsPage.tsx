@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useSearchParams } from "react-router"
@@ -75,6 +76,7 @@ export function ConversationsPage() {
     <div className="space-y-6">
       <header className="page-line inbox-line">
         <h1>Inbox</h1>
+        <PageTabs />
         <div className="flex flex-wrap gap-2">
           <div className="relative w-32 sm:w-64">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { BanknoteArrowDown, CircleDollarSign, FileCheck2, Handshake, Plus, RotateCcw } from "lucide-react"
@@ -199,6 +200,7 @@ export function SalesDeskPage() {
     <div className="space-y-6">
       <section className="page-line">
         <h1>Sales desk</h1>
+        <PageTabs />
         <Button onClick={() => setDialogOpen(true)}><Plus /> New deal</Button>
       </section>
 

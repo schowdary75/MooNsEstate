@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useQueries, useQuery } from "@tanstack/react-query"
 import {
   Area,
@@ -115,6 +116,7 @@ export function DashboardPage() {
     <div className="space-y-8">
       <section className="page-line">
         <h2>Portfolio overview</h2>
+        <PageTabs />
         <div className="flex flex-col items-start gap-3 lg:items-end">
           <p className="hidden lg:block text-xs uppercase tracking-[0.16em] text-muted-foreground">
             {new Intl.DateTimeFormat("en-IN", { dateStyle: "full" }).format(new Date())}
