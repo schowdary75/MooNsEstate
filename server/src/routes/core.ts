@@ -250,7 +250,8 @@ export const coreRouter = Router()
 coreRouter.use(requireAuth)
 coreRouter.use(requireWritableSubscription)
 import {growth} from "./growth.js"
-coreRouter.use(growth)
+import {estate} from "./estate.js"
+coreRouter.use(growth,estate)
 
 coreRouter.get("/session", async (req: AuthRequest, res, next) => {
   try {

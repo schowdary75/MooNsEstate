@@ -1,3 +1,4 @@
+import {Resident} from "./EstatePage"
 import { useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import {
@@ -185,6 +186,7 @@ export function BuyerPortalPage() {
           <section className="border-b bg-white">
             <div className="mx-auto max-w-7xl px-4 py-8">
               <div className="mb-4">
+                <Resident/>
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Your buyer workspace</p>
                 <h2 className="font-display text-2xl font-bold">Shortlist, visits and advisor updates</h2>
               </div>

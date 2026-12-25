@@ -77,6 +77,7 @@ const navigationSections: readonly NavigationSection[] = [
     label: "Inventory",
     keys: [],
     links: [
+      { path: "/estate", label: "Estate operations", icon: Building2 },
       { path: "/inventory", label: "Project cockpit", icon: Building2 },
       { path: "/properties", label: "Properties", icon: Building2 },
       { path: "/developers", label: "Builders & developers", icon: Building2 },
@@ -294,7 +295,7 @@ export function AppShell() {
     () => modules.find((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)),
     [location.pathname],
   )
-  const currentLabel = location.pathname === "/pipeline"
+  const currentLabel = location.pathname === "/estate" ? "Estate operations" : location.pathname === "/pipeline"
     ? "Deal pipeline"
     : location.pathname === "/management"
       ? "Management intelligence"

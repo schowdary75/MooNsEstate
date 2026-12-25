@@ -1,3 +1,5 @@
+import {reportFault,residentData,scheduleEstate} from "./routes/estate.js"
+import {googleBody} from "./outreach.js"
 import request from "supertest"
 import { createHmac, randomUUID } from "node:crypto"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
@@ -524,6 +526,10 @@ describe("operational inventory and agreement reporting", () => {
       expect(feedback.map(f=>f.eventName).sort()).toEqual(["BookingCompleted","Purchase","QualifiedLead"])
       expect(executed.body.data.developerGrossProfit).toBe(2_200_000)
 
+      const finalLead=await prisma.lead.findUniqueOrThrow({where:{id:leadId}})
+      const payload=googleBody({customerId:"1234",Purchase:"123"},finalLead,feedback.find(f=>f.eventName==="Purchase")!)
+      expect(payload.events[0]?.conversionValue).toBe(9500000)
+      expect(JSON.stringify(payload)).not.toContain("buyer@example.test")
       const payment = await request(app)
         .post(`/api/v1/deals/${firstDealId}/payments`)
         .set("Authorization", `Bearer ${token}`)
@@ -555,12 +561,46 @@ describe("operational inventory and agreement reporting", () => {
         averageSellingPrice: 9_500_000,
       }))
       expect(summary.body.data.deals).toHaveLength(1)
+      const estatePost=(path:string,body:object)=>request(app).post("/api/v1/estate"+path).set("Authorization",auth).send(body)
+      const buyerEmail="resident@example.test"
+      expect((await estatePost("/"+firstDealId+"/action",{action:"Link buyer",email:buyerEmail})).status).toBe(204)
+      const resident=await prisma.buyerProfile.findFirstOrThrow({where:{organizationId:organization.id,email:buyerEmail}})
+      const portal=await residentData(organization.id,resident.id)
+      expect(portal.receipts).toHaveLength(1)
+      expect(portal.deals).toHaveLength(1)
+      const fault={unitId:unit.id,kind:"Complaint" as const,title:"Check water pressure",trade:"Plumbing" as const}
+      await expect(reportFault(organization.id,randomUUID(),fault)).rejects.toThrow()
+      const ticket=await reportFault(organization.id,resident.id,fault)
+      const work=await prisma.estateItem.findFirstOrThrow({where:{parentId:ticket,kind:"Work order"}})
+      expect(work.ownerId).toEqual(user.id)
+      expect((await estatePost("/"+work.id+"/action",{action:"Resolve",notes:"Valve serviced"})).status).toBe(204)
+      expect((await prisma.estateItem.findUniqueOrThrow({where:{id:ticket}})).status).toBe("Resolved")
+      const lease={projectId,unitId:inventory.body.data.structures[0].levels[0].units[1].id,title:"Lease 102",kind:"Lease",amount:25000,buyerEmail,dueAt:new Date().toISOString(),details:{end:new Date(Date.now()+86400000*90).toISOString().slice(0,10)}}
+      expect((await estatePost("",lease)).status).toBe(201)
+      expect((await estatePost("",lease)).status).toBe(409)
+      await scheduleEstate(organization.id)
+      await scheduleEstate(organization.id)
+      const bills=await prisma.estateItem.findMany({where:{organizationId:organization.id,kind:"Rent"}})
+      expect(bills).toHaveLength(1)
+      const action="/"+bills[0]!.id+"/action"
+      expect((await estatePost(action,{action:"Pay"})).status).toBe(204)
+      expect((await estatePost(action,{action:"Pay"})).status).toBe(409)
+      const entries=await prisma.journal.findMany({where:{organizationId:organization.id}})
+      expect(entries.map(e=>e.debit).sort()).toEqual(["Bank","Receivables"])
+      const raceUnit=inventory.body.data.structures[0].levels[1].units[0].id
+      const drafts=await Promise.all([1,2].map(()=>request(app).post("/api/v1/deals").set("Authorization",auth).send({unitId:raceUnit,grossPrice:100})))
+      const race=await Promise.all(drafts.map(r=>request(app).post("/api/v1/deals/"+r.body.data.id+"/reserve").set("Authorization",auth)))
+      expect(race.filter(r=>r.status===200)).toHaveLength(1)
+      expect(await prisma.salesDeal.count({where:{unitId:raceUnit,status:"Reserved"}})).toBe(1)
     } finally {
       const deals = await prisma.salesDeal.findMany({
         where: { organizationId: organization.id },
         select: { id: true },
       })
       const scope={where:{organizationId:organization.id}}
+      await prisma.journal.deleteMany(scope)
+      await prisma.estateItem.deleteMany(scope)
+      await prisma.buyerProfile.deleteMany(scope)
       await prisma.conversionDispatch.deleteMany(scope)
       await prisma.providerWebhookEvent.deleteMany(scope)
       await prisma.leadChannel.deleteMany(scope)

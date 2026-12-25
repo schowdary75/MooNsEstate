@@ -60,7 +60,18 @@ const requireBuyer = async (req: BuyerRequest, res: Response, next: NextFunction
   }
 }
 
+import {residentData,reportFault,faultSchema} from "./estate.js"
 export const portalRouter = Router()
+portalRouter.get("/portal/estate",requireBuyer,async(req:BuyerRequest,res)=>{
+ const {organizationId,buyerProfileId}=req.buyer!
+ if(!organizationId||!buyerProfileId){res.sendStatus(403);return}
+ res.json({data:await residentData(organizationId,buyerProfileId)})
+})
+portalRouter.post("/portal/faults",requireBuyer,async(req:BuyerRequest,res)=>{
+ const {organizationId,buyerProfileId}=req.buyer!
+ if(!organizationId||!buyerProfileId){res.sendStatus(403);return}
+ res.status(201).json({id:await reportFault(organizationId,buyerProfileId,faultSchema.parse(req.body))})
+})
 
 portalRouter.get("/public/properties", async (req, res, next) => {
   try {

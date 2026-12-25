@@ -5,6 +5,7 @@ import { AuthProvider, ProtectedRoute, useAuth } from "./auth"
 import { LoginPage } from "./LoginPage"
 import { legacyRedirects, modules } from "./modules"
 
+const EstatePage=lazy(()=>import("./EstatePage").then(m=>({default:m.EstatePage})))
 const CapturePage=lazy(()=>import("./Enquiry").then(m=>({default:m.CapturePage})))
 const OperationsDashboardPage = lazy(() =>
   import("./OperationsDashboardPage").then((module) => ({ default: module.OperationsDashboardPage })))
@@ -90,6 +91,7 @@ export function App() {
         >
           <Route index element={page(<DashboardPage />)} />
           <Route path="management" element={page(<OperationsDashboardPage />)} />
+          <Route path="estate" element={page(<EstatePage/>)} />
           <Route path="inventory" element={page(<ProjectsPage />)} />
           <Route path="developers" element={page(<DevelopersPage />)} />
           <Route path="sales" element={page(<SalesDeskPage />)} />

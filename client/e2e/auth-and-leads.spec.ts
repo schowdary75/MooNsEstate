@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test"
+import {createRequire} from "node:module"
+const { expect, test } = createRequire(import.meta.url)("@playwright/test") as typeof import("@playwright/test")
 
 const email = process.env.E2E_EMAIL
 const password = process.env.E2E_PASSWORD
