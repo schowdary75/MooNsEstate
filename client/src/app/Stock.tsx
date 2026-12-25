@@ -5,6 +5,7 @@ import { useAuth } from "./auth"
 
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Boxes, LayoutGrid, Armchair } from "lucide-react"
+const PlanImport = lazy(() => import("./PlanImport"))
 const PropertyViewer = lazy(() => import("./PropertyViewer"))
 const states = ["Available", "Hold", "Reserved", "Booked", "Sold", "Blocked"]
 type Row = Record<string, any>
@@ -28,7 +29,13 @@ export function Stock({ structures, project, deals, canManage }: any) {
       ...s.levels.map((l: Row) => ({ ...l, label: l.label || "Floor " + l.levelNumber })),
       { label: "Ground", units: s.unlevelledUnits },
     ].flatMap((l) =>
-      l.units.map((u: Row) => ({ ...u, block: s.name, kind: s.kind, floor: l.label, level: l.levelNumber || 0 })),
+      l.units.map((u: Row) => ({
+        ...u,
+        block: s.name,
+        kind: s.kind,
+        floor: l.label,
+        level: l.levelNumber || 0,
+      })),
     ),
   )
   const sample = compare && marked.length ? units.filter((u) => marked.includes(u.id)) : units
@@ -50,19 +57,35 @@ export function Stock({ structures, project, deals, canManage }: any) {
             (["Apartment", "Residential"].includes(q.type) &&
               /bhk|tower|block/i.test(u.unitType + " " + u.kind))))),
   )
-  const selected = filtered.find((u) => u.id === unitId) || filtered.slice().sort((a, b) => b.level - a.level)[0]
+  const selected =
+    filtered.find((u) => u.id === unitId) ||
+    filtered.slice().sort((a, b) => Number(!!b.footprint) - Number(!!a.footprint) || b.level - a.level)[0]
   const deal =
     deals.find(
       (d: Row) => d.unitId === selected?.id && ["Booked", "Reserved", "AgreementExecuted"].includes(d.status),
     ) ||
-    deals.find((d: Row) => d.unitId === selected?.id && d.status === "Draft" && (!leadId || d.leadId === leadId))
-  const cost = (n: number) => money(n, data?.currency)
-  if (!units.length)
-    return (
-      <div className="estate panel">
-        No units yet. Generate inventory to add a building, villa phase or plot layout.
-      </div>
+    deals.find(
+      (d: Row) => d.unitId === selected?.id && d.status === "Draft" && (!leadId || d.leadId === leadId),
     )
+  const cost = (n: number) => money(n, data?.currency)
+  const importer = canManage && (
+    <Suspense fallback="Loading plan tools…">
+      <PlanImport
+        projectId={project.id}
+        units={units as any}
+        done={(id) => {
+          search("")
+          select("")
+          only(false)
+          set("")
+          pick(id)
+          setView("Site")
+        }}
+      />
+    </Suspense>
+  )
+  if (!units.length)
+    return <div className="estate panel">{importer}No units yet. Upload plans or use Generate inventory.</div>
   let pct = 0
   const gradient = states
     .map((s) => {
@@ -73,6 +96,7 @@ export function Stock({ structures, project, deals, canManage }: any) {
     .join(",")
   return (
     <div className="estate stack">
+      {importer}
       <div className="panel bar">
         <div className="actions">
           <div
@@ -224,7 +248,8 @@ export function Stock({ structures, project, deals, canManage }: any) {
             const list = filtered
               .filter((u) => u.structureId === s.id)
               .sort(
-                (a, b) => b.level - a.level || a.unitNumber.localeCompare(b.unitNumber, "en", { numeric: true }),
+                (a, b) =>
+                  b.level - a.level || a.unitNumber.localeCompare(b.unitNumber, "en", { numeric: true }),
               )
             if (!list.length) return null
             return (
@@ -441,7 +466,11 @@ export function Stock({ structures, project, deals, canManage }: any) {
                       paymentSchedule: v.due
                         ? [
                             { label: "Booking", amount: +v.deposit, dueDate: v.due },
-                            { label: "Balance", amount: amount - Number(v.deposit), dueDate: v.final || v.due },
+                            {
+                              label: "Balance",
+                              amount: amount - Number(v.deposit),
+                              dueDate: v.final || v.due,
+                            },
                           ]
                         : undefined,
                     },
@@ -505,7 +534,14 @@ export function Attribution() {
   const campaigns = new Map<string, Row>()
   for (const l of data.leads) {
     const name = [l.leadSource || "Direct", l.requirements?.campaign].filter(Boolean).join(" / ")
-    const group = campaigns.get(name) || { received: 0, qualified: 0, visits: 0, bookings: 0, sold: 0, revenue: 0 }
+    const group = campaigns.get(name) || {
+      received: 0,
+      qualified: 0,
+      visits: 0,
+      bookings: 0,
+      sold: 0,
+      revenue: 0,
+    }
     group.received++
     if (["Qualified", "Appointment", "Offer Made", "Converted"].includes(l.leadStatus)) group.qualified++
     group.visits += data.visits.filter((v: Row) => v.leadId === l.id && v.status === "completed").length
@@ -570,11 +606,16 @@ export function Attribution() {
                   <td>
                     <b>{name}</b>
                   </td>
-                  {[g.received, g.qualified, g.visits, g.bookings, g.sold, money(g.revenue, data.currency)].map(
-                    (v, i) => (
-                      <td key={i}>{v}</td>
-                    ),
-                  )}
+                  {[
+                    g.received,
+                    g.qualified,
+                    g.visits,
+                    g.bookings,
+                    g.sold,
+                    money(g.revenue, data.currency),
+                  ].map((v, i) => (
+                    <td key={i}>{v}</td>
+                  ))}
                 </tr>
               ))}
             </tbody>
@@ -692,7 +733,9 @@ export function ProjectRecords({ view, structures, projectId }: any) {
         ) : view === "collections" ? (
           <>
             <h3>Collections</h3>
-            {!deals.length && <small>Booking schedules and receipts will appear when you create a deal.</small>}
+            {!deals.length && (
+              <small>Booking schedules and receipts will appear when you create a deal.</small>
+            )}
             {deals.map((d) => {
               const receipts: Row[] = data.receipts.filter((r: Row) => r.dealId === d.id)
               const paid = receipts.reduce((a, b) => a + Number(b.amount), 0)
@@ -729,7 +772,9 @@ export function ProjectRecords({ view, structures, projectId }: any) {
             {data.audit.map((a: Row) => (
               <div key={a.id} className="bar line">
                 <b>{a.action}</b>
-                {staff.find((s: Row) => s.userId === a.actorUserId)?.user.username || a.actorUserId || "System"}
+                {staff.find((s: Row) => s.userId === a.actorUserId)?.user.username ||
+                  a.actorUserId ||
+                  "System"}
                 <small>{stamp(a.createdDate)}</small>
               </div>
             ))}

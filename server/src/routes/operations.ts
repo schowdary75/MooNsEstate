@@ -1,3 +1,4 @@
+import { importPlan } from "./plan-import.js"
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
 import {outcome,Conflict} from "../intake.js"
 import { Router } from "express"
@@ -318,6 +319,7 @@ const audit = (
 export const operationsRouter = Router()
 operationsRouter.use(requireAuth)
 operationsRouter.use(requireWritableSubscription)
+operationsRouter.post("/projects/:projectId/inventory/plan",requirePermission("inventory.manage"),importPlan)
 
 operationsRouter.get("/developers", requirePermission("properties.read"), async (req: AuthRequest, res, next) => {
   try {

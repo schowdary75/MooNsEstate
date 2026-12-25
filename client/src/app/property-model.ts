@@ -12,6 +12,7 @@ export type Unit3D = {
   bedrooms?: number
   status: string
   modelUrl?: string
+  footprint?: [number, number][]
 }
 type Part = { x: number; y: number; z: number; w: number; h: number; d: number; color: string; unit?: Unit3D }
 export function buildProperty(
@@ -23,8 +24,16 @@ export function buildProperty(
 ) {
   const group = new T.Group()
   const parts: Part[] = []
-  const box = (x: number, y: number, z: number, w: number, h: number, d: number, color: string, unit?: Unit3D) =>
-    parts.push({ x, y, z, w, h, d, color, unit })
+  const box = (
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: string,
+    unit?: Unit3D,
+  ) => parts.push({ x, y, z, w, h, d, color, unit })
   const oak = "#be895c",
     white = "#fffaf1",
     ink = "#374747",
@@ -179,7 +188,16 @@ export function buildProperty(
           box(x, y + h / 2 + 0.08, z, w, h, d, c, unit)
           if (!plot) {
             for (const side of [-1, 1]) {
-              box(x, y + 0.78, z + side * (d / 2 + 0.01), 1.73, 0.72, 0.06, enabled ? "#435d72" : "#b8c1c6", unit)
+              box(
+                x,
+                y + 0.78,
+                z + side * (d / 2 + 0.01),
+                1.73,
+                0.72,
+                0.06,
+                enabled ? "#435d72" : "#b8c1c6",
+                unit,
+              )
               for (const offset of [-0.48, 0.48])
                 box(x + offset, y + 0.78, z + side * (d / 2 + 0.05), 0.045, 0.74, 0.04, white, unit)
               box(x, y + 0.37, z + side * (d / 2 + 0.09), 1.86, 0.07, 0.28, white, unit)
@@ -214,4 +232,81 @@ export function buildProperty(
   mesh.castShadow = mesh.receiveShadow = true
   group.add(mesh)
   return { group, mesh, parts }
+}
+
+export function buildFromPlan(
+  units: Unit3D[],
+  selected: Unit3D,
+  interior: boolean,
+  visible: Set<string>,
+  cut: boolean,
+) {
+  const group = new T.Group()
+  const palette: Record<string, string> = {
+    Available: "#30bc95",
+    Reserved: "#7483ec",
+    Booked: "#ffb944",
+    Sold: "#e0677f",
+    Blocked: "#8995a5",
+    Hold: "#ae87e9",
+  }
+  const blocks = [...new Set(units.map((u) => u.block))]
+  let offset = 0
+  for (const block of blocks) {
+    const list = units.filter((u) => u.block === block && u.footprint?.length)
+    if (!list.length) continue
+    const xs = list.flatMap((u) => u.footprint!.map((p) => p[0])),
+      left = Math.min(...xs)
+    for (const u of list) {
+      if (!visible.has(u.id) || (!interior && cut && u.level > selected.level)) continue
+      const path = u.footprint!.map(([x, y]) => new T.Vector2(x - left + offset, -y))
+      const shape = new T.Shape(path)
+      const focus = u.id === selected.id
+      const height = interior ? 0.52 : 5.35
+      const geo = new T.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false })
+      geo.rotateX(-Math.PI / 2)
+      const solid = new T.Mesh(
+        geo,
+        new T.MeshStandardMaterial({
+          color: interior ? "#eadac3" : palette[u.status] || "#9098a5",
+          roughness: 0.68,
+        }),
+      )
+      solid.position.y = interior ? 0 : u.level * 6
+      solid.castShadow = solid.receiveShadow = true
+      solid.userData.unit = u
+      if (!interior) {
+        const slab = new T.Mesh(
+          new T.ExtrudeGeometry(shape, { depth: 0.34, bevelEnabled: false }).rotateX(-Math.PI / 2),
+          new T.MeshStandardMaterial({ color: "#f7f6f1" }),
+        )
+        slab.position.y = -0.34
+        slab.castShadow = slab.receiveShadow = true
+        solid.add(slab)
+      }
+      const edge = new T.LineSegments(
+        new T.EdgesGeometry(geo),
+        new T.LineBasicMaterial({ color: focus ? "#162449" : "#f8ffff" }),
+      )
+      solid.add(edge)
+      if (interior || focus) {
+        for (let i = 0; i < path.length; i++) {
+          const a = path[i],
+            b = path[(i + 1) % path.length],
+            h = interior ? 1.4 : 0.29
+          const rail = new T.Mesh(
+            new T.BoxGeometry(a.distanceTo(b) + 0.09, h, interior ? 0.23 : 0.35),
+            new T.MeshStandardMaterial({ color: interior ? "#fffaf1" : "#152456" }),
+          )
+          rail.position.set((a.x + b.x) / 2, height + h / 2, -(a.y + b.y) / 2)
+          rail.rotation.y = Math.atan2(b.y - a.y, b.x - a.x)
+          rail.castShadow = true
+          solid.add(rail)
+        }
+      }
+      group.add(solid)
+    }
+    offset += Math.max(...xs) - left + 10
+  }
+  return { group, mesh: group, parts: [] as Part[] }
 }

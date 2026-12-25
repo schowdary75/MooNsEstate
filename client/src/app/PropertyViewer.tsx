@@ -3,11 +3,11 @@ import * as T from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { Minus, Plus, RotateCcw, Maximize, Layers3 } from "lucide-react"
-import { buildProperty, type Unit3D } from "./property-model"
+import { buildFromPlan, buildProperty, type Unit3D } from "./property-model"
 
 function release(group: T.Object3D) {
   group.traverse((node) => {
-    if (node instanceof T.Mesh) {
+    if (node instanceof T.Mesh || node instanceof T.LineSegments) {
       node.geometry.dispose()
       if (node instanceof T.InstancedMesh) node.dispose()
       for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
@@ -32,8 +32,19 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
     [hover, hint] = useState("")
   const actions = useRef<(command: string) => void>(() => {})
   const model = interior ? selected.modelUrl : null
+  const mapped = !!selected.footprint?.length
   const signature = JSON.stringify([
-    units.map((u) => [u.id, u.block, u.unitNumber, u.status, u.level, u.kind, u.unitType, u.bedrooms]),
+    units.map((u) => [
+      u.id,
+      u.block,
+      u.unitNumber,
+      u.status,
+      u.level,
+      u.kind,
+      u.footprint,
+      u.unitType,
+      u.bedrooms,
+    ]),
     selected.id,
     visible,
     interior,
@@ -71,8 +82,8 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
     sun.shadow.mapSize.set(1536, 1536)
     sun.shadow.bias = -0.0004
     scene.add(sun, new T.HemisphereLight(0xf2f7ff, 0xffebd5, 1.88))
-    const mode = interior ? "unit" : "project"
-    const { group, parts, mesh } = buildProperty(
+    const mode = (mapped ? "plan" : "") + (interior ? "unit" : "project")
+    const { group, parts, mesh } = (mapped ? buildFromPlan : buildProperty)(
       interior ? [selected] : units,
       selected,
       interior,
@@ -125,7 +136,10 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
       })
       sun.shadow.camera.updateProjectionMatrix()
       camera.far = span * 30
-      const plane = new T.Mesh(new T.PlaneGeometry(span * 6, span * 6), new T.ShadowMaterial({ opacity: 0.135 }))
+      const plane = new T.Mesh(
+        new T.PlaneGeometry(span * 6, span * 6),
+        new T.ShadowMaterial({ opacity: 0.135 }),
+      )
       plane.rotation.x = -Math.PI / 2
       plane.position.y = -size.y / 2 - 0.01
       plane.receiveShadow = true
@@ -145,7 +159,8 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
         .then(async (r) => {
           if (!r.ok || Number(r.headers.get("content-length")) > 30000000) throw Error()
           const buffer = await r.arrayBuffer()
-          if (buffer.byteLength > 30000000 || new DataView(buffer).getUint32(0, true) !== 0x46546c67) throw Error()
+          if (buffer.byteLength > 30000000 || new DataView(buffer).getUint32(0, true) !== 0x46546c67)
+            throw Error()
           const gltf = await new GLTFLoader(manager).parseAsync(buffer, "")
           if (abort.signal.aborted) {
             release(gltf.scene)
@@ -172,6 +187,8 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
         ),
         camera,
       )
+      if (mapped)
+        return ray.intersectObjects(group.children, false)[0]?.object.userData.unit as Unit3D | undefined
       const hit = ray.intersectObject(mesh, false)[0]
       if (hit?.instanceId !== undefined) return parts[hit.instanceId].unit
     }
@@ -227,9 +244,19 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
         {hover ||
           (model
             ? "Linked 3D model"
-            : interior
-              ? "Illustrative layout · not to scale"
-              : "Schematic site · live availability")}
+            : mapped
+              ? interior
+                ? "Imported footprint · indicative wall height"
+                : "Plan footprints · " +
+                  units.filter(
+                    (u) => u.footprint && visible.includes(u.id) && (!cut || u.level <= selected.level),
+                  ).length +
+                  " shown · " +
+                  units.filter((u) => !u.footprint).length +
+                  " unmapped"
+              : interior
+                ? "Illustrative layout · not to scale"
+                : "Schematic site · live availability")}
       </div>
       {issue && <div className="unavailable">{issue}</div>}
       <div className="controls">

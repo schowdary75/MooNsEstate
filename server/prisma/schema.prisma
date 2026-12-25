@@ -1242,6 +1242,7 @@ model InventoryLevel {
 }
 
 model InventoryUnit {
+  footprint Json?
   planUrl String? @db.Text
   photoUrl String? @db.Text
   modelUrl String? @db.Text

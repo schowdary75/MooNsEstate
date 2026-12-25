@@ -490,6 +490,15 @@ describe("operational inventory and agreement reporting", () => {
       expect(inventory.status).toBe(200)
       const unit = inventory.body.data.structures[0].levels[0].units[0]
       expect(unit.unitNumber).toBe("101")
+      const planRow = {block:"Tower X",level:1,unitNumber:"101",id:unit.id,footprint:[[2,2],[12,2],[12,12],[2,12]]}
+      const importPlan=(units:unknown[])=>request(app).post(`/api/v1/projects/${projectId}/inventory/plan`).set("Authorization","Bearer "+token).send({units})
+      expect((await importPlan([{...planRow,status:"Sold"}])).status).toBe(400)
+      expect((await importPlan([{...planRow,level:2}])).status).toBe(409)
+      expect((await importPlan([{...planRow,unitNumber:"999",id:null},planRow,planRow])).status).toBe(409)
+      expect((await importPlan([planRow])).status).toBe(200)
+      const after=await request(app).get(`/api/v1/projects/${projectId}/inventory`).set("Authorization","Bearer "+token)
+      expect(after.body.data.structures[0].levels[0].units).toHaveLength(2)
+      expect(after.body.data.structures[0].levels[0].units[0]).toMatchObject({id:unit.id,footprint:planRow.footprint,status:unit.status})
 
       const auth = "Bearer " + token
       const channel = await request(app)
