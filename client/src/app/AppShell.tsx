@@ -77,6 +77,7 @@ const navigationSections: readonly NavigationSection[] = [
     label: "Inventory",
     keys: [],
     links: [
+      { path: "/estate", label: "Estate operations", icon: Building2 },
       { path: "/inventory", label: "Project cockpit", icon: Building2 },
       { path: "/properties", label: "Properties", icon: Building2 },
       { path: "/developers", label: "Builders & developers", icon: Building2 },
@@ -145,7 +146,7 @@ function NavContent({ collapsed = false, close }: { collapsed?: boolean; close?:
     ),
   )?.label
   const [openSections, setOpenSections] = useState<Set<string>>(
-    () => new Set(["Overview", activeSection].filter(Boolean) as string[]),
+    () => new Set(["Overview", "Customers", activeSection].filter(Boolean) as string[]),
   )
 
   useEffect(() => {
@@ -259,6 +260,13 @@ export function AppShell() {
       return response.data.data
     },
   })
+  const alerts = useQuery({
+    queryKey: ["estate", "supervisor-alerts"],
+    enabled: ["platform_owner","organization_admin","organization_owner","sales_manager","marketing_manager"].includes(user?.role || ""),
+    queryFn: async () => (await api.get("/v1/supervisor-alerts")).data.data,
+    refetchInterval: 30000,
+  })
+  const late = alerts.data?.late || 0
   const unreadConversations = useQuery({
     queryKey: ["conversations", "unread"],
     queryFn: async () => {
@@ -294,7 +302,7 @@ export function AppShell() {
     () => modules.find((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)),
     [location.pathname],
   )
-  const currentLabel = location.pathname === "/pipeline"
+  const currentLabel = location.pathname === "/estate" ? "Estate operations" : location.pathname === "/pipeline"
     ? "Deal pipeline"
     : location.pathname === "/management"
       ? "Management intelligence"
@@ -323,7 +331,7 @@ export function AppShell() {
   }
 
   return (
-    <div className="min-h-screen bg-transparent">
+    <div className="min-h-screen bg-[#f7f8fa]">
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-40 hidden border-r border-black/10 bg-white transition-[width] duration-200 lg:flex lg:flex-col",
@@ -370,8 +378,7 @@ export function AppShell() {
           </Sheet>
 
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">MooNsEstate</p>
-            <h1 className="truncate font-display text-xl">{currentLabel}</h1>
+            <h1 className="flex items-center gap-2 truncate text-sm font-semibold"><span className="hidden font-normal text-muted-foreground sm:inline">Workspace　/</span>{currentLabel}</h1>
           </div>
 
           <div className="ml-auto flex items-center gap-2">
@@ -416,9 +423,9 @@ export function AppShell() {
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="relative" aria-label={t("notifications.label")}>
                   <Bell />
-                  {unreadCount > 0 && (
+                  {unreadCount + late > 0 && (
                     <span className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-4 text-white">
-                      {Math.min(unreadCount, 99)}
+                      {Math.min(unreadCount + late, 99)}
                     </span>
                   )}
                 </Button>
@@ -426,7 +433,10 @@ export function AppShell() {
               <DropdownMenuContent align="end" className="w-80">
                 <DropdownMenuLabel>{t("notifications.label")}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {!unreadConversations.data?.length && (
+                {late>0 && <DropdownMenuItem onSelect={() => navigate("/leads?queue=late")}>
+                  <span className="font-semibold text-rose-700">{late} overdue first responses · Review leads</span>
+                </DropdownMenuItem>}
+                {!late && !unreadConversations.data?.length && (
                   <p className="px-2 py-4 text-center text-sm text-muted-foreground">{t("notifications.empty")}</p>
                 )}
                 {unreadConversations.data?.slice(0, 5).map((conversation) => (
@@ -500,7 +510,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="w-full min-w-0 p-4 sm:p-6 lg:p-8">
+        <main className="w-full min-w-0 p-4 sm:p-6">
           <Outlet />
         </main>
       </div>

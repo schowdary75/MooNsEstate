@@ -1,3 +1,4 @@
+import { intake, receive, requirements, outcome, Conflict } from "../intake.js"
 import { Router } from "express"
 import { z } from "zod"
 import prisma from "../../db/prisma.js"
@@ -22,13 +23,14 @@ const leadInput = z.object({
 })
 
 const leadPatch = leadInput.partial().extend({
+  requirements: requirements.optional(),
   nextFollowUpDate: z.coerce.date().optional().nullable(),
 })
 
 const followUpInput = z.object({
   leadId: z.string().uuid(),
   ownerId: z.string().uuid().optional().nullable(),
-  followUpType: z.enum(["call", "site_visit", "whatsapp", "email", "meeting", "quote", "other"]),
+  followUpType: z.enum(["call", "site_visit", "whatsapp", "email", "meeting", "quote", "other", "instagram", "snapchat", "x", "sms"]),
   followUpDate: z.coerce.date(),
   priority: z.enum(["urgent", "high", "medium", "low"]).default("medium"),
   status: z.enum(["pending", "completed", "cancelled", "overdue"]).default("pending"),
@@ -42,7 +44,7 @@ const followUpPatch = followUpInput.partial().extend({
 
 const automationStepInput = z.object({
   offsetMinutes: z.number().int().min(0).max(525_600),
-  channel: z.enum(["whatsapp", "email", "call", "task", "site_visit"]),
+  channel: z.enum(["whatsapp", "email", "call", "task", "site_visit", "sms"]),
   priority: z.enum(["urgent", "high", "medium", "low"]).default("medium"),
   notes: z.string().trim().min(1).max(2_000),
   templateName: z.string().trim().max(200).optional(),
@@ -141,7 +143,7 @@ const propertyUnitInput = z.object({
   status: z.enum(["Available", "Under Offer", "Reserved", "Sold"]).default("Available"),
 })
 
-const propertyUnitPatch = propertyUnitInput.partial()
+const propertyUnitPatch = propertyUnitInput.partial().extend({status:propertyUnitInput.shape.status.removeDefault().optional()})
 
 const propertyUnitGenerationInput = z.object({
   floorFrom: z.number().int().min(1).max(250).default(1),
@@ -185,32 +187,6 @@ const audit = (
   },
 })
 
-async function nextAgent(organizationId: string) {
-  const agents = await prisma.membership.findMany({
-    where: {
-      organizationId,
-      status: "active",
-      role: { in: ["agent", "sales_manager", "organization_owner", "organization_admin"] },
-    },
-    orderBy: { createdDate: "asc" },
-  })
-  if (!agents.length) return null
-  const counts = await Promise.all(
-    agents.map(async (agent) => ({
-      userId: agent.userId,
-      count: await prisma.lead.count({
-        where: {
-          organizationId,
-          assignedTo: agent.userId,
-          deleted: false,
-          leadStatus: { notIn: ["Converted", "Closed Lost"] },
-        },
-      }),
-    })),
-  )
-  counts.sort((left, right) => left.count - right.count || left.userId.localeCompare(right.userId))
-  return counts[0]?.userId || null
-}
 
 async function propertyInventoryContext(
   propertyId: string,
@@ -273,6 +249,9 @@ async function inventoryUnits(towerId: string, property: { floorNumber: number |
 export const coreRouter = Router()
 coreRouter.use(requireAuth)
 coreRouter.use(requireWritableSubscription)
+import {growth} from "./growth.js"
+import {estate} from "./estate.js"
+coreRouter.use(growth,estate)
 
 coreRouter.get("/session", async (req: AuthRequest, res, next) => {
   try {
@@ -587,41 +566,24 @@ coreRouter.get("/leads", requirePermission("leads.read"), async (req: AuthReques
 
 coreRouter.post("/leads", requirePermission("leads.write"), async (req: AuthRequest, res, next) => {
   try {
-    const input = leadInput.parse(req.body)
-    const organizationId = req.auth!.organizationId
-    const assignedTo = input.assignedTo || await nextAgent(organizationId) || req.auth!.userId
-    const firstResponseDueAt = new Date(Date.now() + 5 * 60_000)
-    const lead = await prisma.lead.create({
-      data: {
-        ...input,
-        leadEmail: input.leadEmail ? normalizeEmail(input.leadEmail) : null,
-        phoneE164: normalizePhone(input.leadPhoneNumber),
-        assignedTo,
-        organizationId,
-        createBy: req.auth!.userId,
-        firstResponseDueAt,
-      },
-    })
-    await Promise.all([
-      prisma.activityEvent.create({
-        data: {
-          organizationId,
-          leadId: lead.id,
-          actorUserId: req.auth!.userId,
-          type: "lead.created",
-          title: "Lead created",
-          metadata: { source: lead.leadSource, assignedTo },
-        },
-      }),
-      audit(req, "lead.created", "lead", lead.id),
-    ])
-    res.status(201).json({ data: lead })
+    const input = intake.parse(req.body)
+    if (input.assignedTo && !canManageSales(req.auth?.membershipRole) && input.assignedTo !== req.auth?.userId) {
+      res.status(403).json({error:"Sales manager access required"})
+      return
+    }
+    const result = await receive(req.auth!.organizationId, input, req.auth!.userId)
+    await audit(req, result.repeat ? "lead.repeat" : "lead.created", "lead", result.lead.id)
+    res.status(result.repeat ? 200 : 201).json({ data: result.lead, repeat: result.repeat })
   } catch (error) { next(error) }
 })
 
 coreRouter.patch("/leads/:id", requirePermission("leads.write"), async (req: AuthRequest, res, next) => {
   try {
-    const input = leadPatch.parse(req.body)
+    const parsed = leadPatch.parse(req.body)
+    // Zod applies defaults inside partial schemas. Only persist fields the caller sent.
+    const input = Object.fromEntries(Object.entries(parsed).filter(([key])=>Object.hasOwn(req.body,key))) as typeof parsed
+    if (input.assignedTo && !await prisma.membership.findFirst({where:{organizationId:req.auth!.organizationId,userId:input.assignedTo,status:"active",user:{deleted:false}}})) throw new Conflict("Invalid owner")
+    if(input.assignedTo===null&&!canManageSales(req.auth?.membershipRole))throw new Conflict("Manager access required")
     const existing = await prisma.lead.findFirst({
       where: { id: String(req.params.id), organizationId: req.auth!.organizationId, deleted: false },
     })
@@ -637,6 +599,7 @@ coreRouter.patch("/leads/:id", requirePermission("leads.write"), async (req: Aut
       where: { id: existing.id },
       data: {
         ...input,
+        ...(input.leadStatus && ["Contacted","Qualified","Appointment","Offer Made","Converted"].includes(input.leadStatus) && !existing.firstRespondedAt ? { firstRespondedAt: new Date() } : {}),
         ...(input.leadPhoneNumber ? { phoneE164: normalizePhone(input.leadPhoneNumber) } : {}),
         ...(input.leadEmail !== undefined ? { leadEmail: input.leadEmail ? normalizeEmail(input.leadEmail) : null } : {}),
         ...(input.leadStatus === "Converted" && !existing.convertedAt ? { convertedAt: new Date() } : {}),
@@ -648,37 +611,16 @@ coreRouter.patch("/leads/:id", requirePermission("leads.write"), async (req: Aut
         leadId: lead.id,
         actorUserId: req.auth!.userId,
         type: "lead.updated",
-        title: "Lead updated",
+        title: input.leadStatus && input.leadStatus!==existing.leadStatus ? (existing.leadStatus||"New")+" → "+input.leadStatus : "Lead updated",
         metadata: input,
       },
     })
-    if (
-      lead.metaLeadId
-      && lead.consentStatus === "granted"
-      && input.leadStatus
-      && ["Qualified", "Appointment", "Converted"].includes(input.leadStatus)
-    ) {
-      const eventName = input.leadStatus === "Qualified"
-        ? "QualifiedLead"
-        : input.leadStatus === "Appointment" ? "Schedule" : "Purchase"
-      const eventId = `${lead.id}:${eventName}`
-      await prisma.conversionDispatch.upsert({
-        where: {
-          organizationId_eventId: {
-            organizationId: req.auth!.organizationId,
-            eventId,
-          },
-        },
-        update: { status: "queued", lastError: null },
-        create: {
-          organizationId: req.auth!.organizationId,
-          leadId: lead.id,
-          eventName,
-          eventId,
-          payload: { lead_id: lead.metaLeadId, event_time: Math.floor(Date.now() / 1000) },
-        },
-      })
+    if (!existing.firstRespondedAt && lead.firstRespondedAt) {
+      await prisma.followUp.updateMany({where:{organizationId:lead.organizationId,leadId:lead.id,status:"pending",notes:{startsWith:"First response · "}},data:{status:"completed",completedAt:new Date(),outcome:"Contact stage recorded"}})
     }
+    if (input.leadStatus === "Qualified") await outcome(prisma,lead,"QualifiedLead")
+    if (input.assignedTo!==undefined)await prisma.followUp.updateMany({where:{organizationId:lead.organizationId,leadId:lead.id,status:"pending",ownerId:existing.assignedTo},data:{ownerId:input.assignedTo}})
+    if(input.consentStatus==="revoked")await prisma.conversionDispatch.updateMany({where:{organizationId:lead.organizationId,leadId:lead.id,status:{in:["queued","failed"]}},data:{status:"cancelled"}})
     if (input.leadStatus === "Converted" || input.consentStatus === "revoked") {
       await prisma.automationEnrollment.updateMany({
         where: {
@@ -782,7 +724,8 @@ coreRouter.post("/followups", requirePermission("leads.write"), async (req: Auth
 
 coreRouter.patch("/followups/:id", requirePermission("leads.write"), async (req: AuthRequest, res, next) => {
   try {
-    const input = followUpPatch.parse(req.body)
+    const patch = followUpPatch.parse(req.body)
+    const input=Object.fromEntries(Object.entries(patch).filter(([k])=>Object.hasOwn(req.body,k))) as typeof patch
     const existing = await prisma.followUp.findFirst({
       where: { id: String(req.params.id), organizationId: req.auth!.organizationId, deleted: false },
     })
@@ -790,10 +733,12 @@ coreRouter.patch("/followups/:id", requirePermission("leads.write"), async (req:
       res.status(404).json({ error: "Follow-up not found" })
       return
     }
+    if(input.leadId && input.leadId!==existing.leadId)throw new Conflict("Cannot move a task to another lead")
+    if(existing.providerJobId?.startsWith("approved:")&&(input.status!=="cancelled"||existing.status==="sending"))throw new Conflict("Cancel the scheduled message before creating another")
     const { leadStatus, ...followUpData } = input
     const data = await prisma.$transaction(async (transaction) => {
       const updated = await transaction.followUp.update({
-        where: { id: existing.id },
+        where: { id: existing.id,updatedDate:existing.updatedDate },
         data: {
           ...followUpData,
           ...(input.status === "completed" ? { completedAt: new Date() } : {}),
@@ -1062,6 +1007,8 @@ coreRouter.get("/site-visits", requirePermission("leads.read"), async (req: Auth
 coreRouter.post("/site-visits", requirePermission("leads.write"), async (req: AuthRequest, res, next) => {
   try {
     const input = siteVisitInput.parse(req.body)
+    if(!await prisma.property.findFirst({where:{id:input.propertyId,organizationId:req.auth!.organizationId,deleted:false}})||
+      (input.leadId&&!await prisma.lead.findFirst({where:{id:input.leadId,organizationId:req.auth!.organizationId,deleted:false}}))) throw new Conflict("Invalid visit details")
     const data = await prisma.siteVisit.create({
       data: {
         ...input,
@@ -1258,27 +1205,10 @@ coreRouter.post(
                 label: `Floor ${row.floorNumber}`,
               },
             })
-            await tx.inventoryUnit.upsert({
-              where: {
-                structureId_unitNumber: {
-                  structureId: structure.id,
-                  unitNumber: row.unitNumber,
-                },
-              },
-              update: {
-                levelId: level.id,
-                legacyPropertyId: context.property.id,
-                unitType: input.unitTemplate.bedrooms === null || input.unitTemplate.bedrooms === undefined
-                  ? null
-                  : `${input.unitTemplate.bedrooms} BHK`,
-                bedrooms: input.unitTemplate.bedrooms,
-                bathrooms: input.unitTemplate.bathrooms,
-                carpetArea: input.unitTemplate.carpetArea,
-                facing: input.unitTemplate.facing,
-                listingPrice: input.unitTemplate.listingPrice,
-                status: input.unitTemplate.status === "Under Offer" ? "Hold" : input.unitTemplate.status,
-              },
-              create: {
+            const linkedUnit=await tx.inventoryUnit.findUnique({where:{structureId_unitNumber:{structureId:structure.id,unitNumber:row.unitNumber}}})
+            if(linkedUnit)throw new Conflict("Unit number already exists in the project register")
+            await tx.inventoryUnit.create({
+              data: {
                 organizationId: req.auth!.organizationId,
                 structureId: structure.id,
                 levelId: level.id,
@@ -1478,6 +1408,11 @@ coreRouter.patch(
       const wasPrimary = unit.propertyId === context.property.id
         && unit.unitNumber === context.property.unitNumber
         && currentFloor.floorNumber === context.property.floorNumber
+      const managed = await prisma.inventoryUnit.findFirst({where:{organizationId:req.auth!.organizationId,legacyPropertyId:context.property.id,unitNumber:unit.unitNumber}})
+      if(managed && (unitNumber!==unit.unitNumber||floorNumber!==currentFloor.floorNumber||
+        (input.status!==undefined&&input.status!==unit.status)||(input.listingPrice!==undefined&&Number(input.listingPrice)!==Number(unit.listingPrice)))){
+        throw new Conflict("Use Project cockpit for managed availability, prices and bookings")
+      }
       const updated = await prisma.propertyUnit.update({
         where: { id: unit.id },
         data: {
@@ -1572,6 +1507,7 @@ coreRouter.delete(
         return
       }
 
+      if(await prisma.inventoryUnit.findFirst({where:{organizationId:req.auth!.organizationId,legacyPropertyId:context.property.id,unitNumber:unit.unitNumber}}))throw new Conflict("Cannot remove a unit managed in the project cockpit")
       await prisma.$transaction([
         prisma.availabilityEvent.deleteMany({ where: { propertyUnitId: unit.id } }),
         prisma.propertyUnit.delete({ where: { id: unit.id } }),

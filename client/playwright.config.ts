@@ -1,4 +1,5 @@
-import { defineConfig, devices } from "@playwright/test"
+import {createRequire} from "node:module"
+const { defineConfig, devices } = createRequire(import.meta.url)("@playwright/test") as typeof import("@playwright/test")
 
 export default defineConfig({
   testDir: "./e2e",

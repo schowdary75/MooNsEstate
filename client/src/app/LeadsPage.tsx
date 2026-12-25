@@ -82,7 +82,20 @@ const PRIORITY_BADGES: Record<string, string> = {
   Low: "bg-zinc-400 text-white",
 }
 
+import { LeadDesk } from "./LeadDesk"
+import { NewLead } from "./Enquiry"
+
 export function LeadsPage() {
+  const [params] = useSearchParams()
+  const [classic, changeView] = useState(() => localStorage.getItem("estate.leadView") === "classic")
+  const change = (next: boolean) => {
+    localStorage.setItem("estate.leadView", next ? "classic" : "desk")
+    changeView(next)
+  }
+  return classic && !params.has("queue") ? <LeadsIntelligence desk={() => change(false)} /> : <LeadDesk classic={() => change(true)} />
+}
+
+function LeadsIntelligence({ desk }: { desk: () => void }) {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState("")
@@ -91,14 +104,6 @@ export function LeadsPage() {
   const [showAddModal, setShowAddModal] = useState(false)
   const [workspaceOpen, setWorkspaceOpen] = useState(false)
   const [workspaceTab, setWorkspaceTab] = useState<"overview" | "whatsapp" | "email" | "calls" | "meta">("overview")
-
-  // New Lead Form State
-  const [newLeadName, setNewLeadName] = useState("")
-  const [newLeadEmail, setNewLeadEmail] = useState("")
-  const [newLeadPhone, setNewLeadPhone] = useState("")
-  const [newLeadAddress, setNewLeadAddress] = useState("")
-  const [newLeadSource, setNewLeadSource] = useState("Website")
-  const [newPriority, setNewPriority] = useState("Medium")
 
   // Selected Lead Drawer Edit States
   const [editNotes, setEditNotes] = useState("")
@@ -118,7 +123,7 @@ export function LeadsPage() {
   const { data: leads = [], isLoading, refetch } = useQuery<CrmRecord[]>({
     queryKey: ["records", "lead"],
     queryFn: async () => {
-      const res = await listRecords("lead")
+      const res = (await api.get("/v1/lead-desk")).data.data.leads
       return Array.isArray(res) ? res : []
     },
   })
@@ -127,7 +132,7 @@ export function LeadsPage() {
   const { data: followups = [] } = useQuery<CrmRecord[]>({
     queryKey: ["records", "lead-followup"],
     queryFn: async () => {
-      const res = await listRecords("lead-followup")
+      const res = await listRecords("v1/followups")
       return Array.isArray(res) ? res : []
     },
   })
@@ -185,32 +190,6 @@ export function LeadsPage() {
     setSearchParams({}, { replace: true })
   }, [leads, searchParams, setSearchParams])
 
-  // Create Lead
-  const createMutation = useMutation({
-    mutationFn: async () => {
-      if (!newLeadName.trim() || !newLeadPhone.trim()) throw new Error("Name and Phone are required")
-      return api.post("/v1/leads", {
-        leadName: newLeadName,
-        leadEmail: newLeadEmail,
-        leadPhoneNumber: newLeadPhone,
-        leadAddress: newLeadAddress,
-        leadSource: newLeadSource,
-        priority: newPriority,
-        leadStatus: "New",
-      })
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["records", "lead"] })
-      toast.success("New lead created & added to pipeline!")
-      setShowAddModal(false)
-      setNewLeadName("")
-      setNewLeadEmail("")
-      setNewLeadPhone("")
-      setNewLeadAddress("")
-    },
-    onError: (err) => toast.error(errorMessage(err)),
-  })
-
   // Update Selected Lead
   const updateMutation = useMutation({
     mutationFn: async () => {
@@ -261,6 +240,7 @@ export function LeadsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={desk}>Lead desk</Button>
           <Button variant="outline" onClick={() => refetch()} className="gap-2">
             <RefreshCw className="size-4" /> Refresh
           </Button>
@@ -632,94 +612,16 @@ export function LeadsPage() {
 
       {/* Add New Lead Dialog */}
       <Dialog open={showAddModal} onOpenChange={setShowAddModal}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-auto sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Add New Lead</DialogTitle>
-            <DialogDescription>Create a new lead entry in your sales pipeline.</DialogDescription>
+            <DialogDescription>Look up an existing enquiry or add a new one.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div>
-              <Label className="mb-1 block">Full Name *</Label>
-              <Input
-                placeholder="E.g., Aarav Mehta"
-                value={newLeadName}
-                onChange={(e) => setNewLeadName(e.target.value)}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="mb-1 block">Phone Number *</Label>
-                <Input
-                  placeholder="+91 98765 43210"
-                  value={newLeadPhone}
-                  onChange={(e) => setNewLeadPhone(e.target.value)}
-                />
-              </div>
-              <div>
-                <Label className="mb-1 block">Email Address</Label>
-                <Input
-                  type="email"
-                  placeholder="name@example.com"
-                  value={newLeadEmail}
-                  onChange={(e) => setNewLeadEmail(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div>
-              <Label className="mb-1 block">Property / Mailing Address</Label>
-              <Input
-                placeholder="E.g., Sea View Residences, Bandra West"
-                value={newLeadAddress}
-                onChange={(e) => setNewLeadAddress(e.target.value)}
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="mb-1 block">Lead Source</Label>
-                <Select value={newLeadSource} onValueChange={setNewLeadSource}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Website">Website</SelectItem>
-                    <SelectItem value="Referral">Referral</SelectItem>
-                    <SelectItem value="Property portal">Property portal</SelectItem>
-                    <SelectItem value="Instagram">Instagram</SelectItem>
-                    <SelectItem value="Open house">Open house</SelectItem>
-                    <SelectItem value="Cold Call">Cold Call</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <Label className="mb-1 block">Priority</Label>
-                <Select value={newPriority} onValueChange={setNewPriority}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Urgent">Urgent</SelectItem>
-                    <SelectItem value="High">High</SelectItem>
-                    <SelectItem value="Medium">Medium</SelectItem>
-                    <SelectItem value="Low">Low</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowAddModal(false)}>Cancel</Button>
-            <Button
-              className="bg-black text-white hover:bg-black/90"
-              onClick={() => createMutation.mutate()}
-              disabled={createMutation.isPending}
-            >
-              {createMutation.isPending ? "Creating..." : "Add Lead"}
-            </Button>
-          </DialogFooter>
+          <NewLead leads={leads} open={async (id: string) => {
+            setShowAddModal(false)
+            const record = (await refetch()).data?.find(l => recordId(l) === id)
+            if (record) selectLead(record)
+          }} close={() => setShowAddModal(false)} />
         </DialogContent>
       </Dialog>
 

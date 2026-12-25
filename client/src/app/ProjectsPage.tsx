@@ -1,3 +1,4 @@
+import {Stock,ProjectRecords} from "./Stock"
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -166,17 +167,17 @@ export function ProjectsPage() {
   })
   const selectedProject = projects.data?.find((project) => project.id === selectedProjectId)
   const overview = useQuery({
-    queryKey: ["project-overview", selectedProjectId],
+    queryKey: ["project-overview", selectedProjectId],refetchInterval:15000,
     enabled: Boolean(selectedProjectId),
     queryFn: async () => (await api.get<{ data: Overview }>(`/v1/projects/${selectedProjectId}/overview`)).data.data,
   })
   const inventory = useQuery({
-    queryKey: ["project-inventory", selectedProjectId],
+    queryKey: ["project-inventory", selectedProjectId],refetchInterval:15000,
     enabled: Boolean(selectedProjectId),
     queryFn: async () => (await api.get<{ data: InventoryResponse }>(`/v1/projects/${selectedProjectId}/inventory`)).data.data,
   })
   const deals = useQuery({
-    queryKey: ["deals", selectedProjectId],
+    queryKey: ["deals", selectedProjectId],refetchInterval:15000,
     enabled: Boolean(selectedProjectId),
     queryFn: async () => (await api.get<{ data: Array<Record<string, unknown>> }>("/v1/deals", {
       params: { projectId: selectedProjectId },
@@ -220,7 +221,7 @@ export function ProjectsPage() {
     floorRange: generator.kind === "PlotLayout" || generator.kind === "VillaPhase"
       ? null
       : { from: Number(generator.floorFrom), to: Number(generator.floorTo) },
-    excludedFloors: generator.excludedFloors.split(",").map((value) => Number(value.trim())).filter(Number.isFinite),
+    excludedFloors: generator.excludedFloors.split(",").filter(value=>value.trim()).map((value) => Number(value.trim())).filter(Number.isFinite),
     unitsPerFloor: Number(generator.unitsPerFloor),
     numbering: { pattern: generator.pattern, prefix: "", suffix: "" },
     unitTemplate: {
@@ -279,20 +280,21 @@ export function ProjectsPage() {
           <div>
             <Button variant="ghost" className="-ml-3 mb-3" onClick={() => setSelectedProjectId("")}><ArrowLeft /> All projects</Button>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{selectedProject.builder || "Independent project"} · {selectedProject.reraId || "RERA not recorded"}</p>
-            <h1 className="mt-1 font-display text-4xl sm:text-6xl">{selectedProject.name}</h1>
+            <h1 className="mt-1 text-3xl font-semibold">{selectedProject.name}</h1>
             <p className="mt-2 text-sm text-muted-foreground">{selectedProject.location || selectedProject.address || "Location not recorded"}</p>
           </div>
-          {canManage && <Button onClick={() => { setPreview(null); setGeneratorOpen(true) }}><Sparkles /> Generate tower inventory</Button>}
+          {canManage && <Button onClick={() => { setPreview(null); setGeneratorOpen(true) }}><Sparkles /> Generate inventory</Button>}
         </section>
 
-        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {metrics.map(([label, value]) => <Card key={String(label)}><CardContent className="p-4"><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</p><p className="mt-1 font-display text-2xl">{value}</p></CardContent></Card>)}
-        </section>
+        <details><summary className="cursor-pointer text-sm font-semibold">Project totals and values</summary><section className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+          {metrics.map(([label, value]) => <Card key={String(label)}><CardContent className="px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</p><p className="mt-1 text-base font-semibold">{value}</p></CardContent></Card>)}
+        </section></details>
 
         <Tabs defaultValue="inventory" className="space-y-5">
           <TabsList className="h-auto w-full justify-start overflow-x-auto bg-zinc-100 p-1">
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="inventory">Inventory</TabsTrigger>
+            <TabsTrigger value="inventory">Availability</TabsTrigger>
+            <TabsTrigger value="floors">Floor register</TabsTrigger>
             <TabsTrigger value="pricing">Pricing</TabsTrigger>
             <TabsTrigger value="media">Media</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
@@ -306,7 +308,8 @@ export function ProjectsPage() {
               <Card><CardHeader><CardTitle>Availability</CardTitle></CardHeader><CardContent className="space-y-2">{Object.entries(overview.data?.byStatus || {}).map(([status, count]) => <div key={status} className="flex items-center justify-between"><Badge variant="outline" className={statusTone[status]}>{status}</Badge><strong>{count}</strong></div>)}</CardContent></Card>
             </div>
           </TabsContent>
-          <TabsContent value="inventory" className="space-y-5">
+          <TabsContent value="inventory">{inventory.isPending?<Skeleton className="h-52"/>:inventory.isError?<p>Could not load inventory.</p>:<Stock key={selectedProjectId} project={selectedProject} structures={inventory.data?.structures||[]} deals={deals.data||[]} canManage={canManage}/>}</TabsContent>
+          <TabsContent value="floors" className="space-y-5">
             {inventory.isPending ? <Skeleton className="h-80" /> : (inventory.data?.structures || []).map((structure) => (
               <Card key={structure.id}>
                 <CardHeader className="flex-row items-center justify-between"><div><CardTitle>{structure.name}</CardTitle><CardDescription>{structure.kind} · {structure.totalLevels || "No"} levels · {structure.levels.reduce((sum, level) => sum + level.units.length, 0) + structure.unlevelledUnits.length} units</CardDescription></div><Badge variant="outline">{structure.kind}</Badge></CardHeader>
@@ -326,11 +329,11 @@ export function ProjectsPage() {
             {!inventory.isPending && !inventory.data?.structures.length && <Card><CardContent className="grid min-h-64 place-items-center p-8 text-center"><div><Grid3X3 className="mx-auto size-10 text-muted-foreground" /><CardTitle className="mt-3">No operational inventory yet</CardTitle><p className="mt-2 text-sm text-muted-foreground">Generate every flat in the tower from one template.</p>{canManage && <Button className="mt-4" onClick={() => setGeneratorOpen(true)}><Sparkles /> Generate inventory</Button>}</div></CardContent></Card>}
           </TabsContent>
           <TabsContent value="pricing"><UnitRegister structures={inventory.data?.structures || []} mode="pricing" /></TabsContent>
-          <TabsContent value="media"><EmptyWorkspace icon={Images} title="Project media library" description="Project photography, videos, virtual tours and floor plans remain linked to the marketing listing during compatibility migration." /></TabsContent>
-          <TabsContent value="documents"><EmptyWorkspace icon={FileText} title="Project documents" description="RERA certificates, approvals, brochures and agreement templates are organized here." /></TabsContent>
+          <TabsContent value="media"><ProjectRecords view="media" structures={inventory.data?.structures||[]} projectId={selectedProjectId} /></TabsContent>
+          <TabsContent value="documents"><ProjectRecords view="documents" structures={inventory.data?.structures||[]} projectId={selectedProjectId} /></TabsContent>
           <TabsContent value="deals"><DealRegister deals={deals.data || []} /></TabsContent>
-          <TabsContent value="collections"><EmptyWorkspace icon={WalletCards} title="Collections schedule" description="Confirmed receipts are connected to each executed agreement and surfaced in management reporting." /></TabsContent>
-          <TabsContent value="audit"><EmptyWorkspace icon={CheckCircle2} title="Audit trail enabled" description="Generation, reservation, agreement, collection, expense and cancellation events preserve actor and timestamp details." /></TabsContent>
+          <TabsContent value="collections"><ProjectRecords view="collections" structures={inventory.data?.structures||[]} projectId={selectedProjectId} /></TabsContent>
+          <TabsContent value="audit"><ProjectRecords view="audit" structures={inventory.data?.structures||[]} projectId={selectedProjectId} /></TabsContent>
         </Tabs>
 
         <Dialog open={generatorOpen} onOpenChange={setGeneratorOpen}>
@@ -339,7 +342,7 @@ export function ProjectsPage() {
             {!preview ? (
               <div className="grid gap-4 py-3 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="Structure name"><Input value={generator.structureName} onChange={(event) => setGenerator({ ...generator, structureName: event.target.value })} /></Field>
-                <Field label="Structure type"><select className="h-10 w-full rounded-md border bg-white px-3 text-sm" value={generator.kind} onChange={(event) => setGenerator({ ...generator, kind: event.target.value })}><option>Tower</option><option>Block</option><option>Phase</option><option>CommercialWing</option><option>VillaPhase</option><option>PlotLayout</option></select></Field>
+                <Field label="Structure type"><select className="h-10 w-full rounded-md border bg-white px-3 text-sm" value={generator.kind} onChange={(event) => setGenerator({ ...generator, kind: event.target.value,pattern:["PlotLayout","VillaPhase"].includes(event.target.value)?"{sequence:02}":"{floor}{sequence:02}",unitType:({PlotLayout:"Plot",VillaPhase:"Villa",CommercialWing:"Commercial"} as Record<string,string>)[event.target.value]||"2 BHK",bedrooms:["CommercialWing","PlotLayout"].includes(event.target.value)?"":"2" })}><option>Tower</option><option>Block</option><option>Phase</option><option>CommercialWing</option><option>VillaPhase</option><option>PlotLayout</option></select></Field>
                 <Field label="Numbering pattern"><Input value={generator.pattern} onChange={(event) => setGenerator({ ...generator, pattern: event.target.value })} /><p className="mt-1 text-[10px] text-muted-foreground">Use {"{floor}"} and {"{sequence:02}"}.</p></Field>
                 {!["PlotLayout", "VillaPhase"].includes(generator.kind) && <><Field label="First floor"><Input type="number" value={generator.floorFrom} onChange={(event) => setGenerator({ ...generator, floorFrom: event.target.value })} /></Field><Field label="Last floor"><Input type="number" value={generator.floorTo} onChange={(event) => setGenerator({ ...generator, floorTo: event.target.value })} /></Field></>}
                 <Field label={["PlotLayout", "VillaPhase"].includes(generator.kind) ? "Total units" : "Units per floor"}><Input type="number" value={generator.unitsPerFloor} onChange={(event) => setGenerator({ ...generator, unitsPerFloor: event.target.value })} /></Field>
@@ -390,10 +393,6 @@ export function ProjectsPage() {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <div><Label className="mb-1.5 block text-xs font-semibold">{label}</Label>{children}</div>
-}
-
-function EmptyWorkspace({ icon: Icon, title, description }: { icon: typeof Images; title: string; description: string }) {
-  return <Card><CardContent className="grid min-h-64 place-items-center p-8 text-center"><div><Icon className="mx-auto size-10 text-muted-foreground" /><CardTitle className="mt-3">{title}</CardTitle><p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">{description}</p></div></CardContent></Card>
 }
 
 function UnitRegister({ structures, mode }: { structures: InventoryStructure[]; mode: "pricing" }) {

@@ -34,14 +34,43 @@ trap pause_on_failure EXIT
 need node "Node.js 22 is required. Install it from https://nodejs.org/"
 need npm "npm is required and is normally installed with Node.js."
 need curl "curl is required. Install it or use Git Bash, which includes curl."
-need docker "Docker Desktop (or Docker Engine with Compose) is required."
-docker compose version >/dev/null 2>&1 || fail "Docker Compose is not available. Start or update Docker Desktop."
-
-NODE_SUPPORTED="$(node -p "const [major, minor] = process.versions.node.split('.').map(Number); major === 22 && minor >= 22")"
-[[ "$NODE_SUPPORTED" == "true" ]] || fail "Node.js 22.22 or newer (but below 23) is required; found $(node --version)."
-docker info >/dev/null 2>&1 || fail "Docker is installed but not running. Start Docker Desktop and try again."
-
 mkdir -p "$RUNTIME_DIR"
+NATIVE_MARKER="$RUNTIME_DIR/native-mysql"
+NPM_COMMAND=(npm)
+WINDOWS=false
+if [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* || "$OSTYPE" == win32* ]]; then WINDOWS=true; fi
+if [[ "$WINDOWS" == true ]]; then
+  if [[ ! -f "$RUNTIME_DIR/runtime/node_modules/node/bin/node.exe" ]] && ! node -e "process.exit(/^22\.(2[2-9]|[3-9][0-9])\./.test(process.versions.node)?0:1)"; then
+    say "Installing Node 22 for this project only..."
+    mkdir -p "$RUNTIME_DIR/runtime"
+    npm install --prefix "$RUNTIME_DIR/runtime" --no-save --no-fund --no-audit node@22.22.0 npm@10.9.4
+  fi
+  if [[ -f "$RUNTIME_DIR/runtime/node_modules/node/bin/node.exe" ]]; then
+    mkdir -p "$RUNTIME_DIR/bin"
+    cp -u "$RUNTIME_DIR/runtime/node_modules/node/bin/node.exe" "$RUNTIME_DIR/bin/node.exe"
+    # Git Bash resolves the npm package's POSIX node stub before node.exe.
+    # Use its Windows shim for subprocesses and invoke the CLI directly here.
+    export PATH="$RUNTIME_DIR/bin:$RUNTIME_DIR/runtime/node_modules/.bin:$PATH"
+    NPM_COMMAND=(node "$RUNTIME_DIR/runtime/node_modules/npm/bin/npm-cli.js")
+    hash -r
+  fi
+fi
+NODE_SUPPORTED="$(node -p "const [major, minor] = process.versions.node.split('.').map(Number); major === 22 && minor >= 22")"
+[[ "$NODE_SUPPORTED" == "true" ]] || fail "Node.js 22.22 or newer (below 23) is required. Found $(node --version)."
+
+if [[ -f "$NATIVE_MARKER" ]] || [[ "$WINDOWS" == true && ! -f "$MANAGED_MARKER" && ! -f "$SERVER_ENV" && -f "/c/Program Files/MySQL/MySQL Server 8.4/bin/mysqld.exe" ]]; then
+  say "Starting the private MySQL instance for MooNsEstate..."
+  powershell.exe -NoProfile -NonInteractive -File "$(cygpath -w "$ROOT_DIR/local-mysql.ps1")"
+elif [[ ! -f "$SERVER_ENV" || -f "$MANAGED_MARKER" ]]; then
+  need docker "Provide a configured server/.env or install Docker Desktop or MySQL Server 8.4 on Windows."
+  docker compose version >/dev/null 2>&1 || fail "Docker Compose is not available."
+  docker info >/dev/null 2>&1 || fail "Start Docker Desktop and try again."
+fi
+if curl -fsS http://127.0.0.1:5001/api/health >/dev/null 2>&1 && curl -fsS http://localhost:3000 >/dev/null 2>&1; then
+  say "MooNsEstate is running at http://localhost:3000"
+  if [[ -f "$RUNTIME_DIR/admin-credentials.txt" ]]; then cat "$RUNTIME_DIR/admin-credentials.txt"; fi
+  exit 0
+fi
 
 if [[ -f "$PID_FILE" ]]; then
   EXISTING_PID="$(tr -d '[:space:]' < "$PID_FILE")"
@@ -115,7 +144,8 @@ DEPENDENCY_STATE="$(
     const fs = require('fs');
     const lockHash = crypto
       .createHash('sha256')
-      .update(fs.readFileSync('package-lock.json'))
+      .update(fs.readFileSync('server/package-lock.json'))
+      .update(fs.readFileSync('client/package-lock.json'))
       .digest('hex');
     process.stdout.write([
       lockHash,
@@ -127,10 +157,8 @@ DEPENDENCY_STATE="$(
 )"
 
 DEPENDENCIES_READY=false
-if [[ -d "$ROOT_DIR/node_modules" &&
-      -f "$ROOT_DIR/node_modules/.bin/concurrently" &&
-      -f "$ROOT_DIR/node_modules/.bin/prisma" &&
-      -f "$ROOT_DIR/node_modules/.bin/vite" &&
+if [[ -f "$ROOT_DIR/server/node_modules/.bin/prisma" &&
+      -f "$ROOT_DIR/client/node_modules/.bin/vite" &&
       -f "$DEPENDENCY_STATE_FILE" &&
       "$(tr -d '[:space:]' < "$DEPENDENCY_STATE_FILE")" == "$DEPENDENCY_STATE" ]]; then
   DEPENDENCIES_READY=true
@@ -141,31 +169,32 @@ if [[ "$DEPENDENCIES_READY" == "true" ]]; then
 else
   say "Installing exact dependencies..."
   rm -f "$DEPENDENCY_STATE_FILE"
-  npm ci
+  "${NPM_COMMAND[@]}" --prefix server ci
+  "${NPM_COMMAND[@]}" --prefix client ci
   printf '%s\n' "$DEPENDENCY_STATE" > "$DEPENDENCY_STATE_FILE"
 fi
 
 say "Preparing the database..."
-npm run prisma:generate
-if [[ -f "$MANAGED_MARKER" ]]; then
+"${NPM_COMMAND[@]}" run prisma:generate
+if [[ -f "$MANAGED_MARKER" || -f "$NATIVE_MARKER" ]]; then
   (
     cd "$ROOT_DIR/server"
-    ../node_modules/.bin/prisma db push --schema prisma/schema.prisma --skip-generate
+    ./node_modules/.bin/prisma db push --schema prisma/schema.prisma --skip-generate
   )
 else
   (
     cd "$ROOT_DIR/server"
-    ../node_modules/.bin/prisma migrate deploy --schema prisma/schema.prisma
+    ./node_modules/.bin/prisma migrate deploy --schema prisma/schema.prisma
   )
 fi
 
-if [[ -f "$MANAGED_MARKER" && ! -f "$RUNTIME_DIR/admin-created" ]]; then
-  npm run admin:reset --workspace moonestates-server
+if [[ ( -f "$MANAGED_MARKER" || -f "$NATIVE_MARKER" ) && ! -f "$RUNTIME_DIR/admin-created" ]]; then
+  "${NPM_COMMAND[@]}" --prefix server run admin:reset
   : > "$RUNTIME_DIR/admin-created"
 fi
 
 say "Starting MooNsEstate..."
-nohup npm run dev > "$LOG_FILE" 2>&1 &
+nohup "${NPM_COMMAND[@]}" run dev > "$LOG_FILE" 2>&1 &
 APP_PID=$!
 printf '%s\n' "$APP_PID" > "$PID_FILE"
 

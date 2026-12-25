@@ -65,6 +65,8 @@ model OrganizationDomain {
 }
 
 model Membership {
+  routing Json?
+  lastAssignedAt DateTime? @db.DateTime(3)
   id             String       @id @default(uuid()) @map("_id")
   organizationId String
   userId         String
@@ -177,6 +179,7 @@ model RoleAccess {
 }
 
 model Lead {
+  requirements Json?
   id              String   @id @default(uuid()) @map("_id")
   organizationId  String
   leadName        String?
@@ -1239,6 +1242,9 @@ model InventoryLevel {
 }
 
 model InventoryUnit {
+  planUrl String? @db.Text
+  photoUrl String? @db.Text
+  modelUrl String? @db.Text
   id                    String   @id @default(uuid()) @map("_id")
   organizationId        String
   structureId           String
@@ -1282,6 +1288,8 @@ model InventoryGenerationBatch {
 }
 
 model SalesDeal {
+  terms Json?
+  approvedBy String?
   id                    String   @id @default(uuid()) @map("_id")
   organizationId        String
   projectId             String
@@ -1535,4 +1543,63 @@ model BillingEvent {
   @@unique([provider, providerEventId])
   @@index([organizationId, createdDate])
   @@map("billing_event_records")
+}
+
+model LeadChannel {
+  id String @id @default(uuid())
+  organizationId String
+  source String
+  campaign String
+  project String?
+  secretHash String?
+  active Boolean @default(true)
+  createdDate DateTime @default(now())
+
+  @@index([organizationId, active])
+  @@map("lead_channels")
+}
+
+model EstateItem {
+  id String @id @default(uuid())
+  organizationId String
+  projectId String
+  unitId String?
+  buyerId String?
+  dealId String?
+  parentId String?
+  kind String
+  title String
+  status String
+  ownerId String?
+  dueAt DateTime?
+  amount Decimal? @db.Decimal(18,2)
+  details Json
+  createdBy String
+  createdDate DateTime @default(now())
+  updatedDate DateTime @updatedAt
+
+  @@index([organizationId, projectId, kind])
+  @@index([organizationId, buyerId])
+  @@index([organizationId, status, dueAt])
+  @@map("estate_items")
+}
+
+model Journal {
+  id String @id @default(uuid())
+  organizationId String
+  projectId String
+  reference String
+  description String
+  debit String
+  credit String
+  amount Decimal @db.Decimal(18,2)
+  postedAt DateTime @default(now())
+  postedBy String
+  reconciledAt DateTime?
+  bankReference String?
+
+  @@unique([organizationId, reference])
+  @@unique([organizationId, bankReference])
+  @@index([organizationId, projectId, postedAt])
+  @@map("estate_journals")
 }

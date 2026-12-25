@@ -1,3 +1,4 @@
+import {intake,receive,Conflict} from "./intake.js"
 import { Prisma } from "@prisma/client"
 import { Router, type Request, type Response } from "express"
 import { randomUUID } from "node:crypto"
@@ -235,7 +236,8 @@ export async function syncPropertyInventory(property: Record<string, unknown>) {
   const existingUnit = await prisma.propertyUnit.findUnique({
     where: { floorId_unitNumber: { floorId: floor.id, unitNumber } },
   })
-  const status = String(property.status || "Available")
+  const managed=await prisma.inventoryUnit.findFirst({where:{organizationId,legacyPropertyId:String(property.id),unitNumber}})
+  const status = managed?.status || String(property.status || "Available")
   const unit = await prisma.propertyUnit.upsert({
     where: { floorId_unitNumber: { floorId: floor.id, unitNumber } },
     update: {
@@ -315,6 +317,11 @@ export function createCrudRouter(model: string) {
 
   router.post("/add", requirePermission(`${permissionDomain}.write`), async (req: AuthRequest, res, next) => {
     try {
+      if(model==="Lead"){
+        const result=await receive(req.auth!.organizationId,intake.parse({...req.body,assignedTo:undefined}),req.auth!.userId)
+        res.status(result.repeat?200:201).json({data:result.lead,repeat:result.repeat})
+        return
+      }
       const data = sanitize(model, { ...req.body, createBy: req.auth?.userId }, false, req.auth?.organizationId)
       if (model === "Property") {
         const validationError = propertyValidationError(data)
@@ -342,6 +349,13 @@ export function createCrudRouter(model: string) {
         res.status(400).json({ error: "Expected an array of records" })
         return
       }
+      if(model==="Lead"){
+        const inputs=req.body.slice(0,1000).map(item=>intake.parse({...item,assignedTo:undefined}))
+        const data=[]
+        for(const input of inputs)data.push((await receive(req.auth!.organizationId,input,req.auth!.userId)).lead)
+        res.status(201).json({data,meta:{count:data.length}})
+        return
+      }
       const created = []
       for (const item of req.body.slice(0, 1_000)) {
         created.push(await delegate.create({
@@ -361,6 +375,8 @@ export function createCrudRouter(model: string) {
       }
       const data = sanitize(model, req.body, true, req.auth?.organizationId)
       if (model === "Property") {
+        const linked = await prisma.inventoryUnit.findFirst({where:{organizationId:req.auth!.organizationId,legacyPropertyId:String(existing.id),unitNumber:String(existing.unitNumber)}})
+        if(linked&&["listingPrice","unitNumber","towerName","floorNumber","status"].some(k=>Object.hasOwn(data,k)&&String(data[k])!==String(existing[k])))throw new Conflict("Use the project cockpit to manage linked inventory")
         const validationError = propertyValidationError(data, existing)
         if (validationError) {
           res.status(400).json({ error: validationError })

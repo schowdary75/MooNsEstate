@@ -59,6 +59,9 @@ const geocodeCache = new Map<string, {
 export const normalizePhone = (value: unknown) => {
   const digits = String(value || "").replace(/\D/g, "")
   if (!digits) return ""
+  if (String(value).trim().startsWith("+")) return "+" + digits
+  if (digits.startsWith("00")) return "+" + digits.slice(2)
+  if (digits.length === 11 && digits.startsWith("0")) return "+91" + digits.slice(1)
   if (digits.length === 10) return `+91${digits}`
   if (digits.startsWith("91") && digits.length === 12) return `+${digits}`
   return `+${digits}`
@@ -70,6 +73,7 @@ const graphUrl = (path: string) => `https://graph.facebook.com/${env.META_GRAPH_
 
 export async function metaConfigFor(organizationId: string): Promise<MetaConfig> {
   const stored = await integrationConfig<MetaConfig>(organizationId, "meta")
+  if (!stored && env.META_ORGANIZATION_ID !== organizationId) return {}
   return stored || {
     accessToken: env.META_ACCESS_TOKEN,
     phoneNumberId: env.META_PHONE_NUMBER_ID,

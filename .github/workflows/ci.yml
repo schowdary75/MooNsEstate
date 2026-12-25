@@ -93,3 +93,10 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Browser tests on desktop and mobile
+        env:
+          NODE_ENV: development
+          E2E_EMAIL: admin@example.test
+          E2E_PASSWORD: local-ci-password-not-for-production # pragma: allowlist secret
+        run: npm --prefix client run test:e2e

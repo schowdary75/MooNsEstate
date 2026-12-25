@@ -10,6 +10,22 @@ import { Label } from "@/components/ui/label"
 import { api, errorMessage } from "./api"
 
 const providerFields: Record<string, Array<{ key: string; label: string; secret?: boolean; placeholder?: string }>> = {
+  google: [
+    {key:"customerId",label:"Google Ads customer ID (digits only)"},
+    {key:"clientId",label:"OAuth client ID"},
+    {key:"clientSecret",label:"OAuth client secret",secret:true},
+    {key:"refreshToken",label:"Data Manager refresh token",secret:true},
+    ...["Lead","QualifiedLead","SiteVisitCompleted","BookingCompleted","Purchase"].map(key=>({key,label:key+" · conversion action ID"}))
+  ],
+  nurture: [
+   {key:"whatsapp_check_in",label:"Approved WhatsApp template name (no variables)"},
+   {key:"language",label:"Template locale",placeholder:"en_US"},
+   {key:"email_check_in",label:"Approved email body"},
+   {key:"sms_check_in",label:"Approved SMS body"},
+   {key:"twilioSid",label:"Twilio account SID"},
+   {key:"twilioToken",label:"Twilio auth token",secret:true},
+   {key:"twilioFrom",label:"Verified sender number"}
+  ],
   meta: [
     { key: "accessToken", label: "System user access token", secret: true },
     { key: "pageId", label: "Facebook Page ID" },
@@ -55,6 +71,7 @@ const providerFields: Record<string, Array<{ key: string; label: string; secret?
 }
 
 const providerLabels: Record<string, string> = {
+  google:"Google Data Manager", nurture:"Approved check-in messages",
   meta: "Meta Business + WhatsApp",
   resend: "Resend Email",
   exotel: "Exotel Calling",

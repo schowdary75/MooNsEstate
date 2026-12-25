@@ -1,3 +1,6 @@
+import { reportFault, residentData, scheduleEstate } from "./routes/estate.js"
+import { fit } from "./intake.js"
+import { googleBody } from "./outreach.js"
 import request from "supertest"
 import { createHmac, randomUUID } from "node:crypto"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
@@ -8,7 +11,19 @@ import { normalizeEmail, normalizePhone, verifyHmac } from "./providers.js"
 import { hasSystemPermission } from "./tenancy.js"
 
 describe("provider and permission helpers", () => {
+  it("matches only eligible sales routes and prefers specific assignments", () => {
+    const buyer = { project: "Garden", location: "Hyderabad", budget: 5000000, team: "South" }
+    expect(fit({ project: "garden", team: "South", min: 4500000 }, buyer, "agent")).toBeGreaterThan(
+      fit(null, buyer, "agent"),
+    )
+    expect(fit({ available: false }, buyer, "agent")).toBe(-1)
+    expect(fit({ max: 4500000 }, buyer, "agent")).toBe(-1)
+    expect(fit({ location: "Delhi" }, buyer, "agent")).toBe(-1)
+  })
   it("normalizes Indian contact identifiers consistently", () => {
+    expect(normalizePhone("09876543210")).toBe("+919876543210")
+    expect(normalizePhone("00919876543210")).toBe("+919876543210")
+    expect(normalizePhone("+3312345678")).toBe("+3312345678")
     expect(normalizePhone("98765 43210")).toBe("+919876543210")
     expect(normalizePhone("+91-98765-43210")).toBe("+919876543210")
     expect(normalizeEmail("  Buyer@Example.COM ")).toBe("buyer@example.com")
@@ -69,12 +84,14 @@ describe("MooNsEstate API", () => {
       .set("Authorization", `Bearer ${signToken(user!.id, user!.role)}`)
 
     expect(response.status).toBe(200)
-    expect(response.body.data.kpis).toEqual(expect.objectContaining({
-      leads: expect.any(Number),
-      opportunities: expect.any(Number),
-      openPipelineValue: expect.any(Number),
-      conversionRate: expect.any(Number),
-    }))
+    expect(response.body.data.kpis).toEqual(
+      expect.objectContaining({
+        leads: expect.any(Number),
+        opportunities: expect.any(Number),
+        openPipelineValue: expect.any(Number),
+        conversionRate: expect.any(Number),
+      }),
+    )
     expect(response.body.data.pipeline).toHaveLength(6)
     expect(response.body.data.monthlyTrend).toHaveLength(6)
     expect(response.body.data.funnel).toHaveLength(4)
@@ -197,13 +214,15 @@ describe("MooNsEstate API", () => {
         .set("Authorization", `Bearer ${token}`)
       expect(initialInventory.status).toBe(200)
       expect(initialInventory.body.data.tower.totalFloors).toBe(40)
-      expect(initialInventory.body.data.units).toEqual(expect.arrayContaining([
-        expect.objectContaining({
-          floorNumber: 14,
-          unitNumber: "1402",
-          isPrimary: true,
-        }),
-      ]))
+      expect(initialInventory.body.data.units).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            floorNumber: 14,
+            unitNumber: "1402",
+            isPrimary: true,
+          }),
+        ]),
+      )
 
       const createdUnit = await request(app)
         .post(`/api/v1/properties/${propertyId}/units`)
@@ -219,22 +238,26 @@ describe("MooNsEstate API", () => {
           status: "Available",
         })
       expect(createdUnit.status).toBe(201)
-      expect(createdUnit.body.data).toEqual(expect.objectContaining({
-        floorNumber: 14,
-        unitNumber: "1403",
-        isPrimary: false,
-      }))
+      expect(createdUnit.body.data).toEqual(
+        expect.objectContaining({
+          floorNumber: 14,
+          unitNumber: "1403",
+          isPrimary: false,
+        }),
+      )
 
       const movedUnit = await request(app)
         .patch(`/api/v1/properties/${propertyId}/units/${createdUnit.body.data.id}`)
         .set("Authorization", `Bearer ${token}`)
         .send({ floorNumber: 15, unitNumber: "1501", status: "Reserved" })
       expect(movedUnit.status).toBe(200)
-      expect(movedUnit.body.data).toEqual(expect.objectContaining({
-        floorNumber: 15,
-        unitNumber: "1501",
-        status: "Reserved",
-      }))
+      expect(movedUnit.body.data).toEqual(
+        expect.objectContaining({
+          floorNumber: 15,
+          unitNumber: "1501",
+          status: "Reserved",
+        }),
+      )
 
       const primaryUnit = initialInventory.body.data.units.find((unit: { isPrimary?: boolean }) => unit.isPrimary)
       const deniedPrimaryDelete = await request(app)
@@ -266,21 +289,25 @@ describe("MooNsEstate API", () => {
           },
         })
       expect(generatedTower.status).toBe(201)
-      expect(generatedTower.body.data).toEqual(expect.objectContaining({
-        requested: 120,
-        generated: 119,
-        skipped: 1,
-        floors: 30,
-      }))
+      expect(generatedTower.body.data).toEqual(
+        expect.objectContaining({
+          requested: 120,
+          generated: 119,
+          skipped: 1,
+          floors: 30,
+        }),
+      )
       const generatedInventory = await request(app)
         .get(`/api/v1/properties/${propertyId}/inventory`)
         .set("Authorization", `Bearer ${token}`)
       expect(generatedInventory.status).toBe(200)
       expect(generatedInventory.body.data.units).toHaveLength(120)
-      expect(generatedInventory.body.data.units).toEqual(expect.arrayContaining([
-        expect.objectContaining({ floorNumber: 1, unitNumber: "101" }),
-        expect.objectContaining({ floorNumber: 30, unitNumber: "3004" }),
-      ]))
+      expect(generatedInventory.body.data.units).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ floorNumber: 1, unitNumber: "101" }),
+          expect.objectContaining({ floorNumber: 30, unitNumber: "3004" }),
+        ]),
+      )
 
       await prisma.membership.update({
         where: {
@@ -291,13 +318,10 @@ describe("MooNsEstate API", () => {
         },
         data: { role: "read_only" },
       })
-      const deniedWrite = await request(app)
-        .post("/api/v1/leads")
-        .set("Authorization", `Bearer ${token}`)
-        .send({
-          leadName: "Denied lead",
-          leadPhoneNumber: "9999999999",
-        })
+      const deniedWrite = await request(app).post("/api/v1/leads").set("Authorization", `Bearer ${token}`).send({
+        leadName: "Denied lead",
+        leadPhoneNumber: "9999999999",
+      })
       expect(deniedWrite.status).toBe(403)
       expect(deniedWrite.body.code).toBe("PERMISSION_DENIED")
     } finally {
@@ -424,13 +448,19 @@ describe("operational inventory and agreement reporting", () => {
         .set("Authorization", `Bearer ${token}`)
         .send(generationRequest)
       expect(preview.status).toBe(200)
-      expect(preview.body.data.summary).toEqual(expect.objectContaining({
-        floors: 2,
-        units: 4,
-        conflicts: 0,
-      }))
-      expect(preview.body.data.units.map((unit: { unitNumber: string }) => unit.unitNumber))
-        .toEqual(["101", "102", "201", "202"])
+      expect(preview.body.data.summary).toEqual(
+        expect.objectContaining({
+          floors: 2,
+          units: 4,
+          conflicts: 0,
+        }),
+      )
+      expect(preview.body.data.units.map((unit: { unitNumber: string }) => unit.unitNumber)).toEqual([
+        "101",
+        "102",
+        "201",
+        "202",
+      ])
 
       const idempotencyKey = randomUUID()
       const commit = await request(app)
@@ -461,18 +491,92 @@ describe("operational inventory and agreement reporting", () => {
       const unit = inventory.body.data.structures[0].levels[0].units[0]
       expect(unit.unitNumber).toBe("101")
 
-      const firstDeal = await request(app)
-        .post("/api/v1/deals")
-        .set("Authorization", `Bearer ${token}`)
+      const auth = "Bearer " + token
+      const channel = await request(app)
+        .post("/api/v1/channels")
+        .set("Authorization", auth)
+        .send({ source: "Google", campaign: "Test homes", webhook: true })
+      expect(channel.status).toBe(200)
+      const hook = "/api/capture/" + channel.body.data.id
+      const body = {
+        lead_id: "event1",
+        google_key: channel.body.key,
+        user_column_data: [
+          { column_id: "FULL_NAME", string_value: "Test Buyer" },
+          { column_id: "PHONE_NUMBER", string_value: "+91 98765 43210" },
+          { column_id: "EMAIL", string_value: "buyer@example.test" },
+        ],
+      }
+      expect(
+        (
+          await request(app)
+            .post(hook)
+            .send({ ...body, google_key: "bad" })
+        ).status,
+      ).toBe(403)
+      for (const r of await Promise.all([1, 2].map(() => request(app).post(hook).send(body))))
+        expect(r.status).toBe(200)
+      const repeat = await request(app)
+        .post("/api/v1/leads")
+        .set("Authorization", auth)
         .send({
-          unitId: unit.id,
-          grossPrice: 10_000_000,
-          discount: 500_000,
-          baseCost: 7_000_000,
-          brokerage: 100_000,
-          directExpenses: 200_000,
-          agencyCommission: 150_000,
+          leadName: "Test Buyer",
+          leadPhoneNumber: "9876543210",
+          leadEmail: "BUYER@example.test",
+          leadSource: "Walk-in",
         })
+      expect(repeat.body.repeat).toBe(true)
+      const leadId = repeat.body.data.id
+      expect(repeat.body.data.assignedTo).toBe(user.id)
+      expect(await prisma.attributionTouch.count({ where: { leadId } })).toBe(2)
+      const stage = await request(app)
+        .patch("/api/v1/leads/" + leadId)
+        .set("Authorization", auth)
+        .send({ leadStatus: "Qualified", consentStatus: "granted" })
+      expect(stage.body.data.leadSource).toBe("Google")
+      const property = await prisma.property.create({
+        data: { organizationId: organization.id, title: "Visit destination" },
+      })
+      const visit = await request(app)
+        .post("/api/v1/site-visits")
+        .set("Authorization", auth)
+        .send({ leadId, propertyId: property.id, scheduledAt: new Date(Date.now() - 1000) })
+      expect(
+        (
+          await request(app)
+            .post("/api/v1/site-visits/" + visit.body.data.id + "/complete")
+            .set("Authorization", auth)
+            .send({ outcome: "Interested" })
+        ).status,
+      ).toBe(204)
+      const consented = await request(app)
+        .post("/api/v1/leads")
+        .set("Authorization", auth)
+        .send({
+          leadName: "Consented example",
+          leadEmail: "opted-in@example.test",
+          leadSource: "Google",
+          consentStatus: "granted",
+        })
+      expect(
+        await prisma.conversionDispatch.count({ where: { leadId: consented.body.data.id, eventName: "Lead" } }),
+      ).toBe(1)
+      const opportunity = await request(app)
+        .post("/api/v1/leads/" + leadId + "/opportunity")
+        .set("Authorization", auth)
+        .send({ name: "Test opportunity", amount: 10000000 })
+      expect(opportunity.status).toBe(201)
+      const firstDeal = await request(app).post("/api/v1/deals").set("Authorization", `Bearer ${token}`).send({
+        unitId: unit.id,
+        leadId,
+        opportunityId: opportunity.body.data.id,
+        grossPrice: 10_000_000,
+        discount: 500_000,
+        baseCost: 7_000_000,
+        brokerage: 100_000,
+        directExpenses: 200_000,
+        agencyCommission: 150_000,
+      })
       expect(firstDeal.status).toBe(201)
       const firstDealId = firstDeal.body.data.id as string
       const reserved = await request(app)
@@ -489,6 +593,19 @@ describe("operational inventory and agreement reporting", () => {
         .set("Authorization", `Bearer ${token}`)
       expect(competingReservation.status).toBe(409)
 
+      expect(
+        (
+          await request(app)
+            .post("/api/v1/deals/" + firstDealId + "/execute")
+            .set("Authorization", auth)
+            .send({ agreementNumber: "unapproved" })
+        ).status,
+      ).toBe(409)
+      const book = await request(app)
+        .post("/api/v1/deals/" + firstDealId + "/book")
+        .set("Authorization", auth)
+      expect(book.status).toBe(204)
+      expect((await prisma.inventoryUnit.findUniqueOrThrow({ where: { id: unit.id } })).status).toBe("Booked")
       const executedAt = new Date()
       const executed = await request(app)
         .post(`/api/v1/deals/${firstDealId}/execute`)
@@ -498,8 +615,27 @@ describe("operational inventory and agreement reporting", () => {
           agreementExecutedAt: executedAt.toISOString(),
         })
       expect(executed.status).toBe(200)
+      expect((await prisma.lead.findUniqueOrThrow({ where: { id: leadId } })).leadStatus).toBe("Converted")
+      expect((await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity.body.data.id } })).stage).toBe(
+        "Closed Won",
+      )
+      const feedback = await prisma.conversionDispatch.findMany({ where: { leadId, provider: "google" } })
+      expect(feedback.map((f) => f.eventName).sort()).toEqual([
+        "BookingCompleted",
+        "Purchase",
+        "QualifiedLead",
+        "SiteVisitCompleted",
+      ])
       expect(executed.body.data.developerGrossProfit).toBe(2_200_000)
 
+      const finalLead = await prisma.lead.findUniqueOrThrow({ where: { id: leadId } })
+      const payload = googleBody(
+        { customerId: "1234", Purchase: "123" },
+        finalLead,
+        feedback.find((f) => f.eventName === "Purchase")!,
+      )
+      expect(payload.events[0]?.conversionValue).toBe(9500000)
+      expect(JSON.stringify(payload)).not.toContain("buyer@example.test")
       const payment = await request(app)
         .post(`/api/v1/deals/${firstDealId}/payments`)
         .set("Authorization", `Bearer ${token}`)
@@ -521,21 +657,131 @@ describe("operational inventory and agreement reporting", () => {
         .get(`/api/v1/reports/sales-summary?from=${today}&to=${today}`)
         .set("Authorization", `Bearer ${token}`)
       expect(summary.status).toBe(200)
-      expect(summary.body.data.kpis).toEqual(expect.objectContaining({
-        unitsSold: 1,
-        netSales: 9_500_000,
-        developerGrossProfit: 2_200_000,
-        agencyCommission: 150_000,
-        collections: 1_000_000,
-        cancellations: 0,
-        averageSellingPrice: 9_500_000,
-      }))
+      expect(summary.body.data.kpis).toEqual(
+        expect.objectContaining({
+          unitsSold: 1,
+          netSales: 9_500_000,
+          developerGrossProfit: 2_200_000,
+          agencyCommission: 150_000,
+          collections: 1_000_000,
+          cancellations: 0,
+          averageSellingPrice: 9_500_000,
+        }),
+      )
       expect(summary.body.data.deals).toHaveLength(1)
+      const estatePost = (path: string, body: object) =>
+        request(app)
+          .post("/api/v1/estate" + path)
+          .set("Authorization", auth)
+          .send(body)
+      const buyerEmail = "resident@example.test"
+      expect(
+        (await estatePost("/" + firstDealId + "/action", { action: "Link buyer", email: buyerEmail })).status,
+      ).toBe(204)
+      const resident = await prisma.buyerProfile.findFirstOrThrow({
+        where: { organizationId: organization.id, email: buyerEmail },
+      })
+      const portal = await residentData(organization.id, resident.id)
+      expect(portal.receipts).toHaveLength(1)
+      expect(portal.deals).toHaveLength(1)
+      const fault = {
+        unitId: unit.id,
+        kind: "Complaint" as const,
+        title: "Check water pressure",
+        trade: "Plumbing" as const,
+      }
+      await expect(reportFault(organization.id, randomUUID(), fault)).rejects.toThrow()
+      const ticket = await reportFault(organization.id, resident.id, fault)
+      const work = await prisma.estateItem.findFirstOrThrow({ where: { parentId: ticket, kind: "Work order" } })
+      expect(work.ownerId).toEqual(user.id)
+      expect(
+        (await estatePost("/" + work.id + "/action", { action: "Resolve", notes: "Valve serviced" })).status,
+      ).toBe(204)
+      expect((await prisma.estateItem.findUniqueOrThrow({ where: { id: ticket } })).status).toBe("Resolved")
+      const lease = {
+        projectId,
+        unitId: inventory.body.data.structures[0].levels[0].units[1].id,
+        title: "Lease 102",
+        kind: "Lease",
+        amount: 25000,
+        buyerEmail,
+        dueAt: new Date().toISOString(),
+        details: { end: new Date(Date.now() + 86400000 * 90).toISOString().slice(0, 10) },
+      }
+      expect((await estatePost("", lease)).status).toBe(201)
+      expect((await estatePost("", lease)).status).toBe(409)
+      await scheduleEstate(organization.id)
+      await scheduleEstate(organization.id)
+      const bills = await prisma.estateItem.findMany({ where: { organizationId: organization.id, kind: "Rent" } })
+      expect(bills).toHaveLength(1)
+      const action = "/" + bills[0]!.id + "/action"
+      expect((await estatePost(action, { action: "Pay" })).status).toBe(204)
+      expect((await estatePost(action, { action: "Pay" })).status).toBe(409)
+      const entries = await prisma.journal.findMany({ where: { organizationId: organization.id } })
+      expect(entries.map((e) => e.debit).sort()).toEqual(["Bank", "Bank", "Receivables", "Receivables"])
+      expect(
+        (
+          await request(app)
+            .post("/api/v1/deals/" + firstDealId + "/payments")
+            .set("Authorization", auth)
+            .send({ amount: 1000000, reference: `PAY-${suffix}`, paidAt: executedAt })
+        ).status,
+      ).toBe(409)
+      const statements = await request(app).get("/api/v1/estate/statements").set("Authorization", auth)
+      expect(statements.status).toBe(200)
+      expect(statements.body.data.map((c: { id: string }) => c.id)).toEqual([organization.id])
+      expect(statements.body.data[0].projects.find((p: { id: string }) => p.id === projectId)).toMatchObject({
+        income: 9525000,
+        cash: 1025000,
+      })
+      const voidSale = await request(app)
+        .post("/api/v1/deals/" + firstDealId + "/cancel")
+        .set("Authorization", auth)
+        .send({ reason: "Customer cancellation" })
+      expect(voidSale.status).toBe(200)
+      expect(
+        await prisma.journal.count({
+          where: { organizationId: organization.id, credit: "Deposits", amount: 1000000 },
+        }),
+      ).toBe(1)
+      expect((await residentData(organization.id, resident.id)).deals).toHaveLength(0)
+      const raceUnit = inventory.body.data.structures[0].levels[1].units[0].id
+      const drafts = await Promise.all(
+        [1, 2].map(() =>
+          request(app)
+            .post("/api/v1/deals")
+            .set("Authorization", auth)
+            .send({ unitId: raceUnit, grossPrice: 100 }),
+        ),
+      )
+      const race = await Promise.all(
+        drafts.map((r) =>
+          request(app)
+            .post("/api/v1/deals/" + r.body.data.id + "/reserve")
+            .set("Authorization", auth),
+        ),
+      )
+      expect(race.filter((r) => r.status === 200)).toHaveLength(1)
+      expect(await prisma.salesDeal.count({ where: { unitId: raceUnit, status: "Reserved" } })).toBe(1)
     } finally {
       const deals = await prisma.salesDeal.findMany({
         where: { organizationId: organization.id },
         select: { id: true },
       })
+      const scope = { where: { organizationId: organization.id } }
+      await prisma.siteVisit.deleteMany(scope)
+      await prisma.property.deleteMany(scope)
+      await prisma.journal.deleteMany(scope)
+      await prisma.estateItem.deleteMany(scope)
+      await prisma.buyerProfile.deleteMany(scope)
+      await prisma.conversionDispatch.deleteMany(scope)
+      await prisma.providerWebhookEvent.deleteMany(scope)
+      await prisma.leadChannel.deleteMany(scope)
+      await prisma.activityEvent.deleteMany(scope)
+      await prisma.attributionTouch.deleteMany(scope)
+      await prisma.followUp.deleteMany(scope)
+      await prisma.opportunity.deleteMany(scope)
+      await prisma.lead.deleteMany(scope)
       await prisma.dealPayment.deleteMany({ where: { organizationId: organization.id } })
       await prisma.dealExpense.deleteMany({ where: { organizationId: organization.id } })
       await prisma.auditEvent.deleteMany({ where: { organizationId: organization.id } })

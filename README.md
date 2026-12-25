@@ -32,13 +32,15 @@
 - One-command local startup and shutdown for macOS, Linux, WSL, and Git Bash
 - Automated tests, builds, dependency updates, and secret scanning
 
+See [Lead capture, inventory and estate operations](docs/estate-operations.md) for setup, testing and rollout.
+
 ## Install locally
 
 You only need:
 
 1. [Git](https://git-scm.com/downloads)
 2. [Node.js 22.22 or newer](https://nodejs.org/) (below Node 23)
-3. [Docker Desktop](https://www.docker.com/products/docker-desktop/) running
+3. [Docker Desktop](https://www.docker.com/products/docker-desktop/) running, or a standard MySQL Server 8.4 installation on Windows, or an existing configured database
 4. Bash: Terminal on macOS/Linux, WSL, or **Git Bash** on Windows
 
 <img src="docs/images/local-install.svg" alt="Clone, start, open, and stop workflow" width="100%">
@@ -55,7 +57,7 @@ Then open [http://localhost:3000](http://localhost:3000). The script:
 
 - checks the required software;
 - creates private, random local credentials on first run;
-- starts a local MySQL container;
+- starts the managed database when needed;
 - installs the exact locked dependencies;
 - applies database migrations;
 - creates a local administrator; and
@@ -76,7 +78,7 @@ application logs, open `.moonestates/dev.log`.
 
 ### Windows notes
 
-Open the cloned folder in Git Bash, not Command Prompt:
+Open the cloned folder in Git Bash. The launcher can install Node 22.22 locally when another Node version is installed. On first run it can use the MySQL Server 8.4 binaries to run a private instance on 127.0.0.1 port 33316. Its data and credentials live under `.moonestates`. Back up that directory and `server/.env` together before moving machines.
 
 ```bash
 ./start.sh
@@ -127,11 +129,13 @@ copy public.
 Run the same checks used by continuous integration:
 
 ```bash
-npm ci
+npm --prefix server ci
+npm --prefix client ci
 npm run build
-npm test --workspaces --if-present
+npm --prefix server test
+npm --prefix client test
 npm run prisma:generate
-npm run prisma:validate --workspace moonestates-server
+npm --prefix server run prisma:validate
 ```
 
 The architecture is intentionally split into a browser client, an authenticated

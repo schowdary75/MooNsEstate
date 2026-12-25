@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto"
 import { Router, type NextFunction, type Request, type Response } from "express"
 import jwt from "jsonwebtoken"
+import { intake, receive } from "../intake.js"
 import { z } from "zod"
 import prisma from "../../db/prisma.js"
 import { env } from "../env.js"
@@ -59,7 +60,18 @@ const requireBuyer = async (req: BuyerRequest, res: Response, next: NextFunction
   }
 }
 
+import {residentData,reportFault,faultSchema} from "./estate.js"
 export const portalRouter = Router()
+portalRouter.get("/portal/estate",requireBuyer,async(req:BuyerRequest,res)=>{
+ const {organizationId,buyerProfileId}=req.buyer!
+ if(!organizationId||!buyerProfileId){res.sendStatus(403);return}
+ res.json({data:await residentData(organizationId,buyerProfileId)})
+})
+portalRouter.post("/portal/faults",requireBuyer,async(req:BuyerRequest,res)=>{
+ const {organizationId,buyerProfileId}=req.buyer!
+ if(!organizationId||!buyerProfileId){res.sendStatus(403);return}
+ res.status(201).json({id:await reportFault(organizationId,buyerProfileId,faultSchema.parse(req.body))})
+})
 
 portalRouter.get("/public/properties", async (req, res, next) => {
   try {
@@ -492,41 +504,11 @@ portalRouter.post("/portal/inquiries", requireBuyer, async (req: BuyerRequest, r
       return
     }
     const phone = input.phone || buyer.phoneE164 || ""
-    const existing = await prisma.lead.findFirst({
-      where: {
-        organizationId: req.buyer!.organizationId,
-        deleted: false,
-        OR: [
-          ...(buyer.email ? [{ leadEmail: buyer.email }] : []),
-          ...(phone ? [{ phoneE164: phone }] : []),
-        ],
-      },
-    })
-    const lead = existing
-      ? await prisma.lead.update({
-          where: { id: existing.id },
-          data: {
-            notes: [existing.notes, `${property.title || property.propertyAddress}: ${input.message}`]
-              .filter(Boolean)
-              .join("\n"),
-            consentStatus: input.consentStatus,
-          },
-        })
-      : await prisma.lead.create({
-          data: {
-            organizationId: req.buyer!.organizationId,
-            leadName: buyer.fullName || buyer.email || "Buyer portal inquiry",
-            leadEmail: buyer.email,
-            leadPhoneNumber: phone || null,
-            phoneE164: phone || null,
-            leadSource: "Buyer Portal",
-            leadStatus: "New",
-            priority: "High",
-            consentStatus: input.consentStatus,
-            notes: `${property.title || property.propertyAddress}: ${input.message}`,
-            firstResponseDueAt: new Date(Date.now() + 5 * 60_000),
-          },
-        })
+    const {lead}=await receive(req.buyer!.organizationId,intake.parse({
+      leadName:buyer.fullName||buyer.email||"Portal buyer",leadEmail:buyer.email||"",leadPhoneNumber:phone,
+      leadSource:"Buyer Portal",priority:"High",notes:input.message,consentStatus:input.consentStatus,
+      requirements:{project:property.title||property.propertyAddress||""}
+    }))
     await prisma.activityEvent.create({
       data: {
         organizationId: req.buyer!.organizationId,

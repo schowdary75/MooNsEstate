@@ -1,3 +1,4 @@
+import { intake, receive } from "./intake.js"
 import { createHash } from "node:crypto"
 import prisma from "../db/prisma.js"
 import { env } from "./env.js"
@@ -82,30 +83,6 @@ const graphObject = async (
   return graphGet<Record<string, unknown>>(`${externalId}?fields=${fields}`, accessToken)
 }
 
-async function leastBusyAgent(organizationId: string) {
-  const agents = await prisma.membership.findMany({
-    where: {
-      organizationId,
-      status: "active",
-      role: { in: ["agent", "sales_manager", "organization_owner", "organization_admin"] },
-    },
-    orderBy: { createdDate: "asc" },
-  })
-  if (!agents.length) return null
-  const scored = await Promise.all(agents.map(async (agent) => ({
-    userId: agent.userId,
-    count: await prisma.lead.count({
-      where: {
-        organizationId,
-        assignedTo: agent.userId,
-        deleted: false,
-        leadStatus: { notIn: ["Converted", "Closed Lost"] },
-      },
-    }),
-  })))
-  scored.sort((a, b) => a.count - b.count)
-  return scored[0]?.userId || null
-}
 
 export async function hydrateMetaLead(
   organizationId: string,
@@ -127,51 +104,12 @@ export async function hydrateMetaLead(
   const address = first(fields, ["city", "location", "address", "street_address"])
   const submittedAt = data.created_time ? new Date(data.created_time) : new Date()
 
-  const existingByMeta = await prisma.lead.findFirst({
-    where: { organizationId, metaLeadId, deleted: false },
-  })
-  const existingByIdentity = existingByMeta || await prisma.lead.findFirst({
-    where: {
-      organizationId,
-      deleted: false,
-      OR: [
-        ...(phone ? [{ phoneE164: phone }] : []),
-        ...(email ? [{ leadEmail: email }] : []),
-      ],
-    },
-  })
-  const assignedTo = existingByIdentity?.assignedTo || await leastBusyAgent(organizationId)
-  const firstResponseDueAt = new Date(Date.now() + 5 * 60_000)
-  const lead = existingByIdentity
-    ? await prisma.lead.update({
-        where: { id: existingByIdentity.id },
-        data: {
-          metaLeadId,
-          leadName: existingByIdentity.leadName || fullName,
-          leadEmail: existingByIdentity.leadEmail || email || null,
-          leadPhoneNumber: existingByIdentity.leadPhoneNumber || phone || null,
-          phoneE164: existingByIdentity.phoneE164 || phone || null,
-          leadAddress: existingByIdentity.leadAddress || address || null,
-          leadSource: "Meta Lead Ads",
-          assignedTo,
-        },
-      })
-    : await prisma.lead.create({
-        data: {
-          organizationId,
-          metaLeadId,
-          leadName: fullName,
-          leadEmail: email || null,
-          leadPhoneNumber: phone || null,
-          phoneE164: phone || null,
-          leadAddress: address || null,
-          leadStatus: "New",
-          leadSource: "Meta Lead Ads",
-          priority: "High",
-          assignedTo,
-          firstResponseDueAt,
-        },
-      })
+  const {lead,replay} = await receive(organizationId,intake.parse({
+    leadName:fullName,leadEmail:email,leadPhoneNumber:phone,leadAddress:address,
+    leadSource:"Meta Lead Ads",priority:"High",
+    requirements:{campaign:data.campaign_id,location:address,project:first(fields,["project","project_name"])}
+  }),undefined,{provider:"meta-intake",id:metaLeadId,meta:metaLeadId})
+  if(replay && await prisma.metaLeadSubmission.findFirst({where:{organizationId,externalId:metaLeadId}}))return lead
 
   await prisma.metaLeadSubmission.upsert({
     where: { organizationId_externalId: { organizationId, externalId: metaLeadId } },
@@ -437,24 +375,29 @@ export async function dispatchMetaConversions(organizationId: string) {
   const config = await metaConfigFor(organizationId)
   if (!config?.accessToken || !config.datasetId) throw new Error("Meta dataset is not configured")
   const queued = await prisma.conversionDispatch.findMany({
-    where: { organizationId, status: { in: ["queued", "failed"] }, attempts: { lt: 5 } },
+    where: { organizationId, provider:"meta", status: { in: ["queued", "failed"] }, attempts: { lt: 5 } },
     orderBy: { createdDate: "asc" },
     take: 100,
   })
   let sent = 0
   for (const dispatch of queued) {
     const lead = await prisma.lead.findFirst({ where: { id: dispatch.leadId, organizationId } })
-    if (!lead || lead.consentStatus !== "granted") continue
+    if (!lead || lead.deleted || lead.consentStatus !== "granted") continue
+    const claim=await prisma.conversionDispatch.updateMany({
+      where:{id:dispatch.id,status:dispatch.status,attempts:dispatch.attempts},
+      data:{status:"sending",attempts:{increment:1}}
+    })
+    if(!claim.count)continue
     const payload = {
       data: [{
         event_name: dispatch.eventName,
-        event_time: Math.floor(Date.now() / 1_000),
+        event_time: Math.floor(dispatch.createdDate.getTime() / 1_000),
         event_id: dispatch.eventId,
         action_source: "system_generated",
         user_data: {
-          lead_id: lead.metaLeadId,
+          ...(lead.metaLeadId?{lead_id:lead.metaLeadId}:{}),
           ...(lead.leadEmail ? { em: [sha256(lead.leadEmail)] } : {}),
-          ...(lead.phoneE164 ? { ph: [sha256(lead.phoneE164)] } : {}),
+          ...(lead.phoneE164 ? { ph: [sha256(lead.phoneE164.replace(/\D/g,""))] } : {}),
         },
         custom_data: dispatch.payload,
       }],
@@ -466,13 +409,14 @@ export async function dispatchMetaConversions(organizationId: string) {
           Authorization: `Bearer ${config.accessToken}`,
           "Content-Type": "application/json",
         },
+        signal:AbortSignal.timeout(12000),
         body: JSON.stringify(payload),
       })
       const raw = await response.json() as { error?: { message?: string } }
       if (!response.ok) throw new Error(raw.error?.message || "Meta conversion dispatch failed")
       await prisma.conversionDispatch.update({
         where: { id: dispatch.id },
-        data: { status: "sent", dispatchedAt: new Date(), attempts: { increment: 1 }, lastError: null },
+        data: { status: "sent", dispatchedAt: new Date(), lastError: null },
       })
       sent += 1
     } catch (error) {
@@ -480,7 +424,6 @@ export async function dispatchMetaConversions(organizationId: string) {
         where: { id: dispatch.id },
         data: {
           status: "failed",
-          attempts: { increment: 1 },
           lastError: error instanceof Error ? error.message : "Meta conversion dispatch failed",
         },
       })

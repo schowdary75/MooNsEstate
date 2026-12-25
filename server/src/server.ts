@@ -28,6 +28,9 @@ import { portalRouter } from "./routes/portal.js"
 import { webhooksRouter } from "./routes/webhooks.js"
 import { ensureDefaultWorkspace } from "./tenancy.js"
 
+import {capture} from "./routes/growth.js"
+import {startEstateScheduler} from "./routes/estate.js"
+import {startOutreach} from "./outreach.js"
 const app = express()
 
 app.disable("x-powered-by")
@@ -42,6 +45,7 @@ app.use(cors({
   },
   credentials: true,
 }))
+app.use("/api/capture",capture)
 app.use("/api/webhooks", webhooksRouter)
 app.use(express.json({ limit: "2mb" }))
 app.use(express.urlencoded({ extended: false, limit: "1mb" }))
@@ -507,6 +511,11 @@ app.get("/api/route", requireAuth, (_req, res) => res.json({
 }))
 
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  const code=(error as {code?:string})?.code
+  if(code==="P2034"||code==="P2002"||code==="P2025"){
+    res.status(code==="P2025"?404:409).json({error:code==="P2025"?"Record unavailable":"The record changed or already exists. Refresh before retrying."})
+    return
+  }
   if (error instanceof ZodError) {
     res.status(400).json({
       error: "Request validation failed",
@@ -553,7 +562,9 @@ export async function startServer() {
     if (organizationId) void socket.join(`organization:${organizationId}`)
   })
   startJobWorker()
-  return httpServer.listen(env.PORT, () => {
+  startOutreach()
+  startEstateScheduler()
+  return httpServer.listen(env.PORT, process.env.HOST || "0.0.0.0", () => {
     console.log(`MooNsEstate API listening on http://127.0.0.1:${env.PORT}`)
   })
 }
