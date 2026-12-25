@@ -1,0 +1,143 @@
+import {useEffect,useRef,useState} from "react"
+import * as T from "three"
+import {OrbitControls} from "three/examples/jsm/controls/OrbitControls.js"
+import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js"
+import {Minus,Plus,RotateCcw,Maximize,Layers3} from "lucide-react"
+import {buildProperty,type Unit3D} from "./property-model"
+
+function release(group:T.Object3D){
+ group.traverse(node=>{
+ if(node instanceof T.Mesh){
+ node.geometry.dispose()
+ if(node instanceof T.InstancedMesh)node.dispose()
+ for(const mat of Array.isArray(node.material)?node.material:[node.material]){
+ for(const v of Object.values(mat))if(v instanceof T.Texture)(v as T.Texture).dispose()
+ mat.dispose()
+ }
+ }
+ })
+}
+type Props={units:Unit3D[],selected:Unit3D,visible:string[],interior:boolean,pick:(id:string)=>void}
+export default function PropertyViewer({units,selected,visible,interior,pick}:Props){
+ const wrap=useRef<HTMLDivElement>(null),host=useRef<HTMLDivElement>(null)
+ const [cut,setCut]=useState(false),[issue,fail]=useState(""),[hover,hint]=useState("")
+ const actions=useRef<(command:string)=>void>(()=>{})
+ const model=interior?selected.modelUrl:null
+ const signature=JSON.stringify([units.map(u=>[u.id,u.block,u.unitNumber,u.status,u.level,u.kind,u.unitType,u.bedrooms]),selected.id,visible,interior,cut,model])
+ const last=useRef<{mode:string;direction:T.Vector3;zoom:number}|null>(null)
+ useEffect(()=>{
+ const el=host.current!
+ fail("");hint("")
+ let renderer:T.WebGLRenderer
+ try{renderer=new T.WebGLRenderer({alpha:true,antialias:true})}
+ catch{fail("WebGL is unavailable. Use the floor grid or enable hardware acceleration.");return}
+ renderer.setPixelRatio(Math.min(2,window.devicePixelRatio))
+ renderer.shadowMap.enabled=true
+ renderer.shadowMap.type=T.PCFShadowMap
+ const canvas=renderer.domElement
+ canvas.setAttribute("aria-label",interior?"Interactive unit model":"Interactive site model")
+ el.appendChild(canvas)
+ const scene=new T.Scene()
+ const camera=new T.OrthographicCamera(-1,1,1,-1,.01,2000)
+ const controls=new OrbitControls(camera,canvas)
+ controls.minZoom=.45;controls.maxZoom=8;controls.maxPolarAngle=Math.PI*.485
+ controls.enableDamping=false;controls.zoomToCursor=true
+ const sun=new T.DirectionalLight(0xfff6ea,2.05)
+ sun.castShadow=true
+ sun.shadow.mapSize.set(1536,1536);sun.shadow.bias=-.0004
+ scene.add(sun,new T.HemisphereLight(0xf2f7ff,0xffebd5,1.88))
+ const mode=interior?"unit":"project"
+ const {group,parts,mesh}=buildProperty(interior?[selected]:units,selected,interior,new Set(visible),cut)
+ const render=()=>renderer.render(scene,camera)
+ let span=1
+ const resize=()=>{
+ const w=el.clientWidth,h=el.clientHeight
+ if(!w||!h)return
+ const aspect=w/h
+ const half=span*.5/Math.min(1,aspect)
+ Object.assign(camera,{left:-half*aspect,right:half*aspect,top:half,bottom:-half})
+ camera.updateProjectionMatrix();renderer.setSize(w,h);render()
+ }
+ const position=(restore:boolean)=>{
+ const previous=restore&&last.current?.mode===mode?last.current:null
+ controls.target.set(0,0,0)
+ camera.position.copy(previous?.direction||(interior?new T.Vector3(4,12,9):new T.Vector3(5,5,10))).normalize().multiplyScalar(span*2)
+ camera.zoom=previous?.zoom||1
+ camera.lookAt(0,0,0);controls.update();resize()
+ }
+ function fit(){
+ scene.add(group)
+ const bounds=new T.Box3().setFromObject(group)
+ if(bounds.isEmpty())throw Error()
+ group.position.sub(bounds.getCenter(new T.Vector3()))
+ const size=bounds.getSize(new T.Vector3())
+ span=Math.max(.1,size.length()*(interior?1.04:1.11))
+ sun.position.set(-4,9,5).normalize().multiplyScalar(span*2)
+ Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:.01,far:span*5})
+ sun.shadow.camera.updateProjectionMatrix()
+ camera.far=span*30
+ const plane=new T.Mesh(new T.PlaneGeometry(span*6,span*6),new T.ShadowMaterial({opacity:.135}))
+ plane.rotation.x=-Math.PI/2;plane.position.y=-size.y/2-.01;plane.receiveShadow=true;scene.add(plane)
+ position(true)
+ }
+ const abort=new AbortController()
+ if(model){
+ release(group);group.clear()
+ const manager=new T.LoadingManager()
+ manager.setURLModifier(url=>{if(!url.startsWith("blob:")&&!url.startsWith("data:"))throw Error();return url})
+ fetch(model,{signal:abort.signal,credentials:"omit",referrerPolicy:"no-referrer"}).then(async r=>{
+ if(!r.ok||Number(r.headers.get("content-length"))>30000000)throw Error()
+ const buffer=await r.arrayBuffer()
+ if(buffer.byteLength>30000000||new DataView(buffer).getUint32(0,true)!==0x46546c67)throw Error()
+ const gltf=await new GLTFLoader(manager).parseAsync(buffer,"")
+ if(abort.signal.aborted){release(gltf.scene);return}
+ group.add(gltf.scene);fit()
+ }).catch(()=>{if(!abort.signal.aborted)fail("Cannot load this model. Use a self-contained GLB under 30 MB with cross-origin access.")})
+ }else fit()
+ const observer=new ResizeObserver(resize);observer.observe(el)
+ const ray=new T.Raycaster()
+ function at(e:PointerEvent){
+ if(interior)return
+ const rect=canvas.getBoundingClientRect()
+ ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2),camera)
+ const hit=ray.intersectObject(mesh,false)[0]
+ if(hit?.instanceId!==undefined)return parts[hit.instanceId].unit
+ }
+ let start=[0,0]
+ canvas.onpointerdown=e=>{start=[e.clientX,e.clientY]}
+ canvas.onpointerup=e=>{
+ if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>5)return
+ const u=at(e);if(u)pick(u.id)
+ }
+ canvas.onpointermove=e=>{
+ if(e.buttons||interior)return
+ const u=at(e)
+ canvas.style.cursor=u?"pointer":"grab"
+ hint(u?[u.block,"#"+u.unitNumber,u.status].join(" · "):"")
+ }
+ canvas.onpointerleave=()=>hint("")
+ controls.addEventListener("change",render)
+ actions.current=command=>{
+ if(command==="reset"){position(false);return}
+ if(command==="top"){camera.position.set(0,2*span,.0001);controls.target.set(0,0,0);controls.update()}
+ else camera.zoom=T.MathUtils.clamp(camera.zoom*(command==="in"?1.25:.8),.45,8)
+ camera.updateProjectionMatrix();render()
+ }
+ return ()=>{
+ last.current={mode,direction:camera.position.clone().sub(controls.target).normalize(),zoom:camera.zoom}
+ abort.abort();observer.disconnect();controls.dispose();release(scene);sun.shadow.dispose();renderer.dispose();canvas.remove()
+ }
+ },[signature])
+ return <div className="model" ref={wrap}>
+ <div ref={host} className="viewport"/>
+ <div className="model-caption">{hover||(model?"Linked 3D model":interior?"Illustrative layout · not to scale":"Schematic site · live availability")}</div>
+ {issue&&<div className="unavailable">{issue}</div>}
+ <div className="controls">
+ {!interior&&<button className="act" aria-pressed={cut} onClick={()=>setCut(!cut)}><Layers3 size={16}/>{cut?"All floors":"Cut above "+selected.floor}</button>}
+ <button className="act" aria-label="Zoom in" onClick={()=>actions.current("in")}><Plus size={16}/></button>
+ <button className="act" aria-label="Zoom out" onClick={()=>actions.current("out")}><Minus size={16}/></button>
+ <button className="act" onClick={()=>actions.current("top")}>Top</button>
+ <button className="act" aria-label="Reset camera" onClick={()=>actions.current("reset")}><RotateCcw size={16}/></button>
+ <button className="act" aria-label="Full screen" onClick={()=>document.fullscreenElement?document.exitFullscreen():wrap.current?.requestFullscreen?.()}><Maximize size={16}/></button>
+ </div></div>
+}

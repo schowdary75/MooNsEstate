@@ -73,6 +73,7 @@ const graphUrl = (path: string) => `https://graph.facebook.com/${env.META_GRAPH_
 
 export async function metaConfigFor(organizationId: string): Promise<MetaConfig> {
   const stored = await integrationConfig<MetaConfig>(organizationId, "meta")
+  if (!stored && env.META_ORGANIZATION_ID !== organizationId) return {}
   return stored || {
     accessToken: env.META_ACCESS_TOKEN,
     phoneNumberId: env.META_PHONE_NUMBER_ID,

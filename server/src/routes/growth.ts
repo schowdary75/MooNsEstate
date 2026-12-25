@@ -127,7 +127,7 @@ growth.post("/google/dispatch",requirePermission("meta.sync"),async(req:AuthRequ
 
 growth.patch("/units/:id",requirePermission("inventory.manage"),async(req:AuthRequest,res)=>{
  const uri=z.string().url().startsWith("https://").max(2000).nullable().optional()
- const patch=z.object({planUrl:uri,photoUrl:uri,listingPrice:z.number().positive().max(1e13).optional(),status:z.enum(["Available","Hold","Blocked"]).optional()}).parse(req.body)
+ const patch=z.object({planUrl:uri,photoUrl:uri,modelUrl:uri,listingPrice:z.number().positive().max(1e13).optional(),status:z.enum(["Available","Hold","Blocked"]).optional()}).parse(req.body)
  const organizationId=req.auth!.organizationId,id=String(req.params.id)
  const ok=await db.inventoryUnit.updateMany({where:{organizationId,id,...(patch.status||patch.listingPrice?{status:{in:["Available","Hold","Blocked"]}}:{})},data:{...patch,...(patch.status?{statusChangedAt:new Date()}:{})}})
  if(!ok.count)throw new Conflict("Unit unavailable. Refresh the inventory.")

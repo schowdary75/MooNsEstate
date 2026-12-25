@@ -6,7 +6,8 @@ ALTER TABLE `membership_records` ADD COLUMN `lastAssignedAt` DATETIME(3) NULL,
 ALTER TABLE `lead_records` ADD COLUMN `requirements` JSON NULL;
 
 -- AlterTable
-ALTER TABLE `inventory_unit_records` ADD COLUMN `photoUrl` TEXT NULL,
+ALTER TABLE `inventory_unit_records` ADD COLUMN `modelUrl` TEXT NULL,
+    ADD COLUMN `photoUrl` TEXT NULL,
     ADD COLUMN `planUrl` TEXT NULL;
 
 -- AlterTable

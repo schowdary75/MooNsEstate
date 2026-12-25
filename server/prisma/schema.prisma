@@ -1244,6 +1244,7 @@ model InventoryLevel {
 model InventoryUnit {
   planUrl String? @db.Text
   photoUrl String? @db.Text
+  modelUrl String? @db.Text
   id                    String   @id @default(uuid()) @map("_id")
   organizationId        String
   structureId           String

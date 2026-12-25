@@ -1,11 +1,17 @@
-import {useState} from "react"
+import {lazy,Suspense,useState} from "react"
 import {Link,useSearchParams} from "react-router"
 import {useData,useAction,tone,Field,values,money,options} from "./desk"
 import {useAuth} from "./auth"
 
+import {SegmentedControl} from "@/components/ui/segmented-control"
+import {Boxes,LayoutGrid,Armchair} from "lucide-react"
+const PropertyViewer=lazy(()=>import("./PropertyViewer"))
 const states=["Available","Hold","Reserved","Booked","Sold","Blocked"]
 type Row=Record<string,any>
 export function Stock({structures,project,deals,canManage}:any){
+ const [compare,comparing]=useState(false)
+ const [marked,mark]=useState<string[]>([])
+ const [view,setView]=useState("Grid")
  const [params]=useSearchParams()
  const [leadId,choose]=useState(params.get("lead")||"")
  const [block,select]=useState(""),[unitId,pick]=useState(""),[query,search]=useState(""),[filter,set]=useState(""),[match,only]=useState(!!leadId)
@@ -14,7 +20,9 @@ export function Stock({structures,project,deals,canManage}:any){
  const q=data?.leads.find((l:Row)=>l.id===leadId)?.requirements||{}
  const opportunities=data?.opportunities.filter((o:Row)=>o.leadId===leadId)||[]
  const units:Row[]=structures.flatMap((s:Row)=>[...s.levels.map((l:Row)=>({...l,label:l.label||"Floor "+l.levelNumber})),{label:"Ground",units:s.unlevelledUnits}].flatMap(l=>l.units.map((u:Row)=>({...u,block:s.name,kind:s.kind,floor:l.label,level:l.levelNumber||0}))))
- const available=units.filter(u=>u.status==="Available")
+ const sample=compare&&marked.length?units.filter(u=>marked.includes(u.id)):units
+ const toggle=(id:string)=>{pick(id);if(compare)mark(prev=>prev.includes(id)?prev.filter(x=>x!==id):[...prev,id])}
+ const available=sample.filter(u=>u.status==="Available")
  const filtered=units.filter(u=>(!block||u.block===block)&&(!filter||u.status===filter)&&[u.block,u.unitNumber,u.unitType,u.facing].join(" ").toLowerCase().includes(query.toLowerCase())
  &&(!match||(u.status==="Available"&&(!q.budget||(Number(u.listingPrice)>0&&Number(u.listingPrice)<=q.budget))&&(!q.type||[u.unitType,u.kind].join(" ").toLowerCase().includes(q.type.toLowerCase())||(["Apartment","Residential"].includes(q.type)&&/bhk|tower|block/i.test(u.unitType+" "+u.kind))))))
  const selected=filtered.find(u=>u.id===unitId)||filtered.slice().sort((a,b)=>b.level-a.level)[0]
@@ -22,31 +30,38 @@ export function Stock({structures,project,deals,canManage}:any){
  const cost=(n:number)=>money(n,data?.currency)
  if(!units.length)return <div className="estate panel">No units yet. Generate inventory to add a building, villa phase or plot layout.</div>
  let pct=0
- const gradient=states.map(s=>{const n=pct;pct+=100*units.filter(u=>u.status===s).length/units.length;return (tone(s) as any)["--tone"]+" "+n+"% "+pct+"%"}).join(",")
+ const gradient=states.map(s=>{const n=pct;pct+=100*sample.filter(u=>u.status===s).length/sample.length;return (tone(s) as any)["--tone"]+" "+n+"% "+pct+"%"}).join(",")
  return <div className="estate stack">
  <div className="panel bar">
- <div className="actions"><div style={{width:74,height:74,background:"conic-gradient("+gradient+",#d3d8e4 0)",padding:10,borderRadius:"50%"}}><div style={{height:"100%",background:"white",borderRadius:"50%",display:"grid",placeItems:"center"}}><b>{units.length}</b></div></div>
- <div><h3>{available.length} for sale</h3><small>{project.name} · {structures.length} {structures.length===1?"structure":"structures"}</small></div></div>
- <div className="actions">{states.map(s=><button key={s} className={"stat "+(filter===s?"active":"")} style={tone(s)} onClick={()=>{set(filter===s?"":s);only(false)}}>{s} · {units.filter(u=>u.status===s).length}</button>)}</div>
+ <div className="actions"><div style={{width:74,height:74,background:"conic-gradient("+gradient+",#d3d8e4 0)",padding:10,borderRadius:"50%"}}><div style={{height:"100%",background:"white",borderRadius:"50%",display:"grid",placeItems:"center"}}><b>{sample.length}</b></div></div>
+ <div><h3>{compare&&marked.length?marked.length+" selected":available.length+" for sale"}</h3><small>{project.name} · {structures.length} {structures.length===1?"structure":"structures"}</small></div></div>
+ <div className="actions">{states.map(s=><button key={s} className={"stat "+(filter===s?"active":"")} style={tone(s)} onClick={()=>{set(filter===s?"":s);only(false)}}>{s} · {sample.filter(u=>u.status===s).length}</button>)}</div>
  </div>
  <div className="actions"><input type="search" value={query} placeholder="Unit, type or facing" onChange={e=>search(e.target.value)}/><select value={block} onChange={e=>select(e.target.value)}><option value="">All blocks</option>{options(structures.map((s:Row)=>s.name))}</select>
  <select aria-label="Buyer lead" value={leadId} onChange={e=>{choose(e.target.value);only(!!e.target.value);set("")}}><option value="">Choose buyer</option>{data?.leads.map((l:Row)=><option key={l.id} value={l.id}>{l.leadName} · {l.leadPhoneNumber}</option>)}</select>
+ <button className={compare?"primary":"act"} aria-pressed={compare} onClick={()=>{comparing(!compare);mark([])}}>{compare?"Finish selection":"Select multiple"}</button>
  {leadId&&<button className={match?"primary":"act"} onClick={()=>{only(!match);set("")}}>Match {q.type||"available"} {q.budget?"≤ "+cost(q.budget):""}</button>}</div>
+ {compare&&marked.length>0&&<div className="panel stack"><div className="bar"><h4>{available.length} available · {cost(available.reduce((total,u)=>total+Number(u.listingPrice||0),0))} listed</h4><button className="accent" onClick={()=>mark([])}>Deselect all</button></div><div className="actions">{sample.map(u=><button key={u.id} className="tag" style={tone(u.status)} onClick={()=>mark(prev=>prev.filter(id=>id!==u.id))}>{u.block} #{u.unitNumber} ×</button>)}</div></div>}
  <div className="split"><section className="stack">
+ <div className="bar"><SegmentedControl aria-label="Inventory view" value={view} onChange={setView} options={[{value:"Grid",label:"Grid",icon:<LayoutGrid size={16}/>},{value:"Site",label:"3D site",icon:<Boxes size={16}/>},{value:"Unit",label:"3D unit",icon:<Armchair size={16}/>}]} />
+ {view!=="Grid"&&<small>Drag to orbit · pinch to zoom</small>}</div>
+ {selected&&view!=="Grid"&&<Suspense fallback={<div className="panel">Preparing model…</div>}><PropertyViewer units={units.filter(u=>!block||u.block===block)} visible={filtered.map(u=>u.id)} selected={selected} interior={view==="Unit"} pick={toggle}/></Suspense>}
  {!filtered.length&&<p className="panel">No units match these filters.</p>}
  {structures.map((s:Row)=>{
  const list=filtered.filter(u=>u.structureId===s.id).sort((a,b)=>b.level-a.level||a.unitNumber.localeCompare(b.unitNumber,"en",{numeric:true}))
  if(!list.length)return null
  return <div key={s.id} className="panel stack"><div className="bar"><h3>{s.name}</h3><small>{s.kind} · {list.length} units</small></div>
- <div className="levels">{[...new Set(list.map(u=>u.floor))].map(f=><div key={f} className="floor"><b>{f}</b><div className="row">{list.filter(u=>u.floor===f).map(u=><button title={u.unitType+" · "+cost(Number(u.listingPrice))} key={u.id} onClick={()=>pick(u.id)} className={"unit "+(u===selected?"active":"")} style={tone(u.status)}><b>#{u.unitNumber}</b><span>{u.carpetArea?u.carpetArea+" ft²":u.unitType}</span><span>{u.status}</span></button>)}</div></div>)}</div></div>
+ <div className="levels">{[...new Set(list.map(u=>u.floor))].map(f=><div key={f} className="floor"><b>{f}</b><div className="row">{list.filter(u=>u.floor===f).map(u=><button title={u.unitType+" · "+cost(Number(u.listingPrice))} key={u.id} onClick={()=>toggle(u.id)} aria-pressed={compare?marked.includes(u.id):selected===u} className={"unit "+((compare?marked.includes(u.id):u===selected)?"active":"")} style={tone(u.status)}><b>#{u.unitNumber}</b><span>{u.carpetArea?u.carpetArea+" ft²":u.unitType}</span><span>{u.status}</span></button>)}</div></div>)}</div></div>
  })}</section>
  {selected&&<aside className="panel stack enter rail" key={selected.id+leadId+selected.updatedDate}>
  <div className="bar"><h3>{selected.block} · #{selected.unitNumber}</h3><span className="tag" style={tone(selected.status)}>{selected.status}</span></div>
  <small>{[selected.floor,selected.unitType,selected.facing,selected.carpetArea&&selected.carpetArea+" ft²"].filter(Boolean).join(" · ")}</small>
  {["planUrl","photoUrl"].map(k=>selected[k]&&<a key={k} target="_blank" rel="noreferrer" href={selected[k]}><img alt={k==="planUrl"?"Unit plan":"Property photograph"} src={selected[k]} referrerPolicy="no-referrer" className="max-h-72 w-full rounded-xl object-contain"/><small>Open {k==="planUrl"?"floor plan":"photograph"} ↗</small></a>)}
+ <div className="bar"><button className="act" onClick={()=>{setView(view==="Unit"?"Site":"Unit");document.querySelector(".split")?.scrollIntoView({block:"center"})}}><Boxes size={16}/>{view==="Unit"?"View site":"Explore in 3D"}</button></div>
  <h3>{selected.listingPrice?cost(+selected.listingPrice):"Price pending"}</h3>
  {canManage&&<details><summary>Plans, photos & availability</summary>
- <form className="stack" onSubmit={e=>{e.preventDefault();const v=values(e.currentTarget);run("units/"+selected.id,{planUrl:v.plan||null,photoUrl:v.photo||null,status:v.status,listingPrice:v.price?+v.price:undefined},"Unit saved","patch")}}>
+ <form className="stack" onSubmit={e=>{e.preventDefault();const v=values(e.currentTarget);run("units/"+selected.id,{modelUrl:v.model||null,planUrl:v.plan||null,photoUrl:v.photo||null,status:v.status,listingPrice:v.price?+v.price:undefined},"Unit saved","patch")}}>
+ <Field label="3D model · HTTPS GLB" name="model" value={selected.modelUrl} type="url"/>
  <Field label="Floor plan · HTTPS image" name="plan" value={selected.planUrl} type="url"/>
  <Field label="Photograph · HTTPS image" name="photo" value={selected.photoUrl} type="url"/>
  {["Available","Hold","Blocked"].includes(selected.status)&&<><Field label="Listing price" name="price" type="number" value={selected.listingPrice}/><select name="status" defaultValue={selected.status}>{options(["Available","Hold","Blocked"])}</select></>}

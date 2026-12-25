@@ -383,6 +383,11 @@ export async function dispatchMetaConversions(organizationId: string) {
   for (const dispatch of queued) {
     const lead = await prisma.lead.findFirst({ where: { id: dispatch.leadId, organizationId } })
     if (!lead || lead.deleted || lead.consentStatus !== "granted") continue
+    const claim=await prisma.conversionDispatch.updateMany({
+      where:{id:dispatch.id,status:dispatch.status,attempts:dispatch.attempts},
+      data:{status:"sending",attempts:{increment:1}}
+    })
+    if(!claim.count)continue
     const payload = {
       data: [{
         event_name: dispatch.eventName,
@@ -390,7 +395,7 @@ export async function dispatchMetaConversions(organizationId: string) {
         event_id: dispatch.eventId,
         action_source: "system_generated",
         user_data: {
-          lead_id: lead.metaLeadId,
+          ...(lead.metaLeadId?{lead_id:lead.metaLeadId}:{}),
           ...(lead.leadEmail ? { em: [sha256(lead.leadEmail)] } : {}),
           ...(lead.phoneE164 ? { ph: [sha256(lead.phoneE164.replace(/\D/g,""))] } : {}),
         },
@@ -404,13 +409,14 @@ export async function dispatchMetaConversions(organizationId: string) {
           Authorization: `Bearer ${config.accessToken}`,
           "Content-Type": "application/json",
         },
+        signal:AbortSignal.timeout(12000),
         body: JSON.stringify(payload),
       })
       const raw = await response.json() as { error?: { message?: string } }
       if (!response.ok) throw new Error(raw.error?.message || "Meta conversion dispatch failed")
       await prisma.conversionDispatch.update({
         where: { id: dispatch.id },
-        data: { status: "sent", dispatchedAt: new Date(), attempts: { increment: 1 }, lastError: null },
+        data: { status: "sent", dispatchedAt: new Date(), lastError: null },
       })
       sent += 1
     } catch (error) {
@@ -418,7 +424,6 @@ export async function dispatchMetaConversions(organizationId: string) {
         where: { id: dispatch.id },
         data: {
           status: "failed",
-          attempts: { increment: 1 },
           lastError: error instanceof Error ? error.message : "Meta conversion dispatch failed",
         },
       })

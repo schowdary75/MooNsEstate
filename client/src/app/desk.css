@@ -108,3 +108,12 @@
 .estate .cohort .compact{display:none}
 .estate .rail{scroll-margin-top:85px}
 @media(max-width:550px){.estate .cohort .wide{display:none}.estate .cohort .compact{display:inline}.estate .cohort :is(td,th){padding-inline:2px}.estate .cohort{padding-inline:8px}.estate .cohort h3{font-size:15px}.estate .cohort small{font-size:11px}.estate .tools{gap:10px}.estate .lookup{flex-basis:100%}}
+
+.estate .model{position:relative;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(ellipse at 50% 38%,#fff,#e8edf5)}
+.estate .viewport{height:clamp(375px,48vh,570px);cursor:grab}
+.estate .model:fullscreen .viewport{height:100vh}
+.estate .model-caption,.estate .controls,.estate .unavailable{position:absolute;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;display:flex;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap}
+.estate .model-caption{top:14px;background:#ffffffdb;padding:5px 12px;font-weight:550;border-radius:12px;font-size:12px;pointer-events:none}
+.estate .controls{bottom:12px}.estate .controls .act{padding:7px 10px;min-height:34px;box-shadow:0 2px 5px #17255c0f}
+.estate .unavailable{top:43%;text-align:center;padding:12px}
+@media(max-width:700px){.estate .controls .act{font-size:11px;padding-inline:7px}.estate .viewport{height:360px}}

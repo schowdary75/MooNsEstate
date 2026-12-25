@@ -1,3 +1,4 @@
+import {useAuth} from "./auth"
 import {useState} from "react"
 import {useAction,useData,options,Field,values,money,stamp} from "./desk"
 import {Dialog,DialogContent,DialogDescription,DialogTitle} from "@/components/ui/dialog"
@@ -17,11 +18,14 @@ const groups:Record<string,string[]>={
 const labels=(items:Row[],name="name")=>items.map(i=><option key={i.id} value={i.id}>{i[name]}</option>)
 
 export function EstatePage(){
- const {data,error}=useData("estate")
+ const {user}=useAuth()
+ const manager=["organization_admin","platform_owner","organization_owner","finance","sales_manager"].includes(user?.role||"")
+ const {data,error}=useData("estate",manager)
  const {pending,run}=useAction()
  const [project,pick]=useState(""),[tab,show]=useState("Service"),[kind,set]=useState(""),[filter,find]=useState("")
  const {data:members=[]}=useData("memberships")
  const inventory=useData("projects/"+project+"/inventory",!!project)
+ if(!manager)return <Assigned/>
  if(error)return <p>Estate operations require manager or finance access.</p>
  if(!data)return <p>Loading operations…</p>
  const currency=(n:number)=>money(n,data.org.currency)
@@ -51,7 +55,7 @@ export function EstatePage(){
  return <div className="estate stack"><header className="bar"><div><small>{data.org.name}</small><h2>Estate operations</h2></div>
  <select value={project} aria-label="Project" onChange={e=>pick(e.target.value)}><option value="">All projects</option>{labels(data.projects)}</select></header>
  <div className="metrics">{metric.map(([k,n])=><div className="metric panel" key={k}><small>{k}</small><strong>{n}</strong></div>)}</div>
- <div className="strip">{[...Object.keys(groups),"Buyers",...(data.canPost?["Ledger","Project costs"]:[])].filter(t=>data.canPost||t!=="Finance").map(t=><button className={tab===t?"primary":"act"} key={t} onClick={()=>{show(t);find("")}}>{t}</button>)}</div>
+ <div className="strip">{[...Object.keys(groups),"Buyers",...(data.canPost?["Ledger","Project costs","Statements"]:[])].filter(t=>data.canPost||t!=="Finance").map(t=><button className={tab===t?"primary":"act"} key={t} onClick={()=>{show(t);find("")}}>{t}</button>)}</div>
  {groups[tab]&&<section className="panel stack enter" key={tab}><div className="bar"><input placeholder="Search records" value={filter} onChange={e=>find(e.target.value)}/>
  <div className="actions">{data.canPost&&<button className="act" onClick={()=>act("all","Run schedules")}>Process due schedules</button>}
  <button className="primary" onClick={()=>project?set(selectedKinds[0]):toast.info("Select a project first")}>+ New record</button></div></div>
@@ -67,6 +71,7 @@ export function EstatePage(){
  {tab==="Buyers"&&<section className="panel stack"><h3>Booking and agreement access</h3><small>Verify the buyer before linking their portal account. Use an approved transfer to change ownership.</small>
  {deals.filter(d=>["Booked","AgreementExecuted"].includes(d.status)).map(d=><div className="bar line" key={d.id}><b>{d.dealNumber}</b>{projectOf(d.projectId)} · {currency(+d.netSaleValue)}
  {d.buyerProfileId?"Linked":data.canPost?<button className="act" onClick={()=>act(d.id,"Link buyer")}>Link buyer</button>:"Pending"}</div>)}</section>}
+ {tab==="Statements"&&<Statements/>}
  {tab==="Ledger"&&<section className="panel stack"><h3>Account balances</h3><small>Debit is positive. Credit is negative. Only posted journal entries appear here.</small><div className="metrics">{Object.entries(balances).map(([k,v])=><div className="panel" key={k}>{k}<h4>{currency(v)}</h4></div>)}</div>
  <h3>General ledger</h3><div className="scroll"><table><thead><tr>{["Date","Project","Entry","Debit","Credit","Amount","Bank reference"].map(k=><th key={k}>{k}</th>)}</tr></thead><tbody>{entries.map(e=><tr key={e.id}><td>{stamp(e.postedAt)}</td><td>{projectOf(e.projectId)}</td><td>{e.description}<small>{e.reference}</small></td><td>{e.debit}</td><td>{e.credit}</td><td>{currency(+e.amount)}</td><td>{e.bankReference||([e.credit,e.debit].includes("Bank")&&<button className="act" onClick={()=>{const bankReference=prompt("Bank statement reference");if(bankReference)run("ledger/"+e.id+"/reconcile",{bankReference,amount:Number(prompt("Statement amount"))})}}>Reconcile</button>)}</td></tr>)}</tbody></table></div></section>}
  {tab==="Project costs"&&<section className="stack">{data.projects.filter((p:Row)=>!project||project===p.id).map((p:Row)=>{
@@ -133,4 +138,31 @@ export function Resident(){
  <label>Unit<select name="unitId">{labels(data.units,"unitNumber")}</select></label><label>Request<select name="kind">{options(["Work order","Complaint","Defect","Warranty"])}</select></label><label>Service<select name="trade">{options(trades)}</select></label>
  <Field label="Issue" name="title" required/><label>Description<textarea name="notes"/></label><button disabled={pending} className="primary">Submit request</button></form></details>}
  </section>
+}
+
+function Statements(){
+ const {data=[],isPending,error}=useData("estate/statements")
+ if(error)return <p>Unable to load statements.</p>
+ if(isPending)return <p>Loading statements…</p>
+ return <section className="stack"><h3>Company statements</h3>
+ <small>All projects across your finance workspaces, from posted journals only. Each company uses its own currency. These are management reports.</small>
+ {data.map((c:Row)=><section key={c.id} className="panel stack"><h3>{c.name} · {c.currency}</h3>
+ <div className="scroll"><table><thead><tr>{["Project","Income","Expenses","Net income","Assets","Liabilities","Equity incl. result","Bank"].map(label=><th key={label}>{label}</th>)}</tr></thead>
+ <tbody>{[...c.projects,{id:"total",name:"Company total",...Object.fromEntries(["income","expenses","assets","liabilities","equity","cash"].map(k=>[k,sum(c.projects,k)]))}].map(p=>{
+ const result=p.income-p.expenses
+ return <tr key={p.id}><td><b>{p.name}</b></td>{[p.income,p.expenses,result,p.assets,p.liabilities,p.equity+result,p.cash].map((v,i)=><td key={i}>{money(v,c.currency)}</td>)}</tr>
+ })}</tbody></table></div></section>)}</section>
+}
+function Assigned(){
+ const {data=[],error,isPending}=useData("estate/assigned")
+ const {run,pending}=useAction()
+ return <div className="estate stack"><h2>My work orders & inspections</h2>
+ {isPending?"Loading…":error?"Unable to load assigned work.":!data.length?"No open work assigned.":null}
+ {data.map((i:Row)=><article key={i.id} className="panel stack">
+ <div className="bar"><h3>{i.title}</h3><span className="tag">{i.status}</span></div>
+ <p>{[i.project,i.unit,i.details.trade,i.dueAt&&stamp(i.dueAt)].filter(Boolean).join(" · ")}</p>
+ <p>{i.details.notes}</p>{link(i.details.url)}
+ <div className="actions">{i.status==="Open"&&<button className="act" disabled={pending} onClick={()=>run("estate/"+i.id+"/action",{action:"Start"})}>Start</button>}
+ <button className="primary" disabled={pending} onClick={()=>{const notes=prompt("Resolution visible to the resident");if(notes)run("estate/"+i.id+"/action",{action:"Resolve",notes})}}>Resolve</button></div>
+ </article>)}</div>
 }
