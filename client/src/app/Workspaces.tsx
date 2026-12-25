@@ -148,7 +148,7 @@ export function WorkspaceTabs() {
     if (!nav) return
     function fitTabs() {
       if (!nav || !nav.clientWidth) return
-      const links = Array.from(nav.querySelectorAll("a"))
+      const links: HTMLAnchorElement[] = Array.from(nav.querySelectorAll<HTMLAnchorElement>("a"))
       const more = nav.querySelector<HTMLElement>(".extra-tabs")!
       links.forEach((link) => (link.hidden = false))
       more.hidden = true
