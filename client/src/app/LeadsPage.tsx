@@ -86,12 +86,13 @@ import { LeadDesk } from "./LeadDesk"
 import { NewLead } from "./Enquiry"
 
 export function LeadsPage() {
+  const [params] = useSearchParams()
   const [classic, changeView] = useState(() => localStorage.getItem("estate.leadView") === "classic")
   const change = (next: boolean) => {
     localStorage.setItem("estate.leadView", next ? "classic" : "desk")
     changeView(next)
   }
-  return classic ? <LeadsIntelligence desk={() => change(false)} /> : <LeadDesk classic={() => change(true)} />
+  return classic && !params.has("queue") ? <LeadsIntelligence desk={() => change(false)} /> : <LeadDesk classic={() => change(true)} />
 }
 
 function LeadsIntelligence({ desk }: { desk: () => void }) {

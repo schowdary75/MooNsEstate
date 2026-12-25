@@ -36,6 +36,7 @@ need npm "npm is required and is normally installed with Node.js."
 need curl "curl is required. Install it or use Git Bash, which includes curl."
 mkdir -p "$RUNTIME_DIR"
 NATIVE_MARKER="$RUNTIME_DIR/native-mysql"
+NPM_COMMAND=(npm)
 WINDOWS=false
 if [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* || "$OSTYPE" == win32* ]]; then WINDOWS=true; fi
 if [[ "$WINDOWS" == true ]]; then
@@ -47,7 +48,10 @@ if [[ "$WINDOWS" == true ]]; then
   if [[ -f "$RUNTIME_DIR/runtime/node_modules/node/bin/node.exe" ]]; then
     mkdir -p "$RUNTIME_DIR/bin"
     cp -u "$RUNTIME_DIR/runtime/node_modules/node/bin/node.exe" "$RUNTIME_DIR/bin/node.exe"
-    export PATH="$RUNTIME_DIR/bin:$RUNTIME_DIR/runtime/node_modules/npm/bin:$PATH"
+    # Git Bash resolves the npm package's POSIX node stub before node.exe.
+    # Use its Windows shim for subprocesses and invoke the CLI directly here.
+    export PATH="$RUNTIME_DIR/bin:$RUNTIME_DIR/runtime/node_modules/.bin:$PATH"
+    NPM_COMMAND=(node "$RUNTIME_DIR/runtime/node_modules/npm/bin/npm-cli.js")
     hash -r
   fi
 fi
@@ -165,13 +169,13 @@ if [[ "$DEPENDENCIES_READY" == "true" ]]; then
 else
   say "Installing exact dependencies..."
   rm -f "$DEPENDENCY_STATE_FILE"
-  npm --prefix server ci
-  npm --prefix client ci
+  "${NPM_COMMAND[@]}" --prefix server ci
+  "${NPM_COMMAND[@]}" --prefix client ci
   printf '%s\n' "$DEPENDENCY_STATE" > "$DEPENDENCY_STATE_FILE"
 fi
 
 say "Preparing the database..."
-npm run prisma:generate
+"${NPM_COMMAND[@]}" run prisma:generate
 if [[ -f "$MANAGED_MARKER" || -f "$NATIVE_MARKER" ]]; then
   (
     cd "$ROOT_DIR/server"
@@ -185,12 +189,12 @@ else
 fi
 
 if [[ ( -f "$MANAGED_MARKER" || -f "$NATIVE_MARKER" ) && ! -f "$RUNTIME_DIR/admin-created" ]]; then
-  npm --prefix server run admin:reset
+  "${NPM_COMMAND[@]}" --prefix server run admin:reset
   : > "$RUNTIME_DIR/admin-created"
 fi
 
 say "Starting MooNsEstate..."
-nohup npm run dev > "$LOG_FILE" 2>&1 &
+nohup "${NPM_COMMAND[@]}" run dev > "$LOG_FILE" 2>&1 &
 APP_PID=$!
 printf '%s\n' "$APP_PID" > "$PID_FILE"
 

@@ -143,7 +143,7 @@ const propertyUnitInput = z.object({
   status: z.enum(["Available", "Under Offer", "Reserved", "Sold"]).default("Available"),
 })
 
-const propertyUnitPatch = propertyUnitInput.partial()
+const propertyUnitPatch = propertyUnitInput.partial().extend({status:propertyUnitInput.shape.status.removeDefault().optional()})
 
 const propertyUnitGenerationInput = z.object({
   floorFrom: z.number().int().min(1).max(250).default(1),
@@ -615,7 +615,12 @@ coreRouter.patch("/leads/:id", requirePermission("leads.write"), async (req: Aut
         metadata: input,
       },
     })
+    if (!existing.firstRespondedAt && lead.firstRespondedAt) {
+      await prisma.followUp.updateMany({where:{organizationId:lead.organizationId,leadId:lead.id,status:"pending",notes:{startsWith:"First response · "}},data:{status:"completed",completedAt:new Date(),outcome:"Contact stage recorded"}})
+    }
     if (input.leadStatus === "Qualified") await outcome(prisma,lead,"QualifiedLead")
+    if (input.assignedTo!==undefined)await prisma.followUp.updateMany({where:{organizationId:lead.organizationId,leadId:lead.id,status:"pending",ownerId:existing.assignedTo},data:{ownerId:input.assignedTo}})
+    if(input.consentStatus==="revoked")await prisma.conversionDispatch.updateMany({where:{organizationId:lead.organizationId,leadId:lead.id,status:{in:["queued","failed"]}},data:{status:"cancelled"}})
     if (input.leadStatus === "Converted" || input.consentStatus === "revoked") {
       await prisma.automationEnrollment.updateMany({
         where: {
@@ -728,10 +733,12 @@ coreRouter.patch("/followups/:id", requirePermission("leads.write"), async (req:
       res.status(404).json({ error: "Follow-up not found" })
       return
     }
+    if(input.leadId && input.leadId!==existing.leadId)throw new Conflict("Cannot move a task to another lead")
+    if(existing.providerJobId?.startsWith("approved:")&&(input.status!=="cancelled"||existing.status==="sending"))throw new Conflict("Cancel the scheduled message before creating another")
     const { leadStatus, ...followUpData } = input
     const data = await prisma.$transaction(async (transaction) => {
       const updated = await transaction.followUp.update({
-        where: { id: existing.id },
+        where: { id: existing.id,updatedDate:existing.updatedDate },
         data: {
           ...followUpData,
           ...(input.status === "completed" ? { completedAt: new Date() } : {}),
@@ -1198,27 +1205,10 @@ coreRouter.post(
                 label: `Floor ${row.floorNumber}`,
               },
             })
-            await tx.inventoryUnit.upsert({
-              where: {
-                structureId_unitNumber: {
-                  structureId: structure.id,
-                  unitNumber: row.unitNumber,
-                },
-              },
-              update: {
-                levelId: level.id,
-                legacyPropertyId: context.property.id,
-                unitType: input.unitTemplate.bedrooms === null || input.unitTemplate.bedrooms === undefined
-                  ? null
-                  : `${input.unitTemplate.bedrooms} BHK`,
-                bedrooms: input.unitTemplate.bedrooms,
-                bathrooms: input.unitTemplate.bathrooms,
-                carpetArea: input.unitTemplate.carpetArea,
-                facing: input.unitTemplate.facing,
-                listingPrice: input.unitTemplate.listingPrice,
-                status: input.unitTemplate.status === "Under Offer" ? "Hold" : input.unitTemplate.status,
-              },
-              create: {
+            const linkedUnit=await tx.inventoryUnit.findUnique({where:{structureId_unitNumber:{structureId:structure.id,unitNumber:row.unitNumber}}})
+            if(linkedUnit)throw new Conflict("Unit number already exists in the project register")
+            await tx.inventoryUnit.create({
+              data: {
                 organizationId: req.auth!.organizationId,
                 structureId: structure.id,
                 levelId: level.id,
@@ -1418,6 +1408,11 @@ coreRouter.patch(
       const wasPrimary = unit.propertyId === context.property.id
         && unit.unitNumber === context.property.unitNumber
         && currentFloor.floorNumber === context.property.floorNumber
+      const managed = await prisma.inventoryUnit.findFirst({where:{organizationId:req.auth!.organizationId,legacyPropertyId:context.property.id,unitNumber:unit.unitNumber}})
+      if(managed && (unitNumber!==unit.unitNumber||floorNumber!==currentFloor.floorNumber||
+        (input.status!==undefined&&input.status!==unit.status)||(input.listingPrice!==undefined&&Number(input.listingPrice)!==Number(unit.listingPrice)))){
+        throw new Conflict("Use Project cockpit for managed availability, prices and bookings")
+      }
       const updated = await prisma.propertyUnit.update({
         where: { id: unit.id },
         data: {
@@ -1512,6 +1507,7 @@ coreRouter.delete(
         return
       }
 
+      if(await prisma.inventoryUnit.findFirst({where:{organizationId:req.auth!.organizationId,legacyPropertyId:context.property.id,unitNumber:unit.unitNumber}}))throw new Conflict("Cannot remove a unit managed in the project cockpit")
       await prisma.$transaction([
         prisma.availabilityEvent.deleteMany({ where: { propertyUnitId: unit.id } }),
         prisma.propertyUnit.delete({ where: { id: unit.id } }),

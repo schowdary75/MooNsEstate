@@ -1,4 +1,4 @@
-import {createRequire} from "node:module"
+import { createRequire } from "node:module"
 const { expect, test } = createRequire(import.meta.url)("@playwright/test") as typeof import("@playwright/test")
 
 const email = process.env.E2E_EMAIL
@@ -32,16 +32,16 @@ test("sign-in, protected module, create dialog, and logout", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "New Lead" })).toBeVisible()
   await page.getByRole("button", { name: "Cancel" }).click()
 
-  await page.getByRole("button", {name:"More lead actions"}).click()
-  await page.getByRole("button", {name:"Classic view"}).click()
-  await expect(page.getByRole("heading", {name:"Leads Intelligence"})).toBeVisible()
-  await page.getByRole("button", {name:"Lead desk"}).click()
-  await expect(page.getByText("Sales funnel",{exact:true})).toBeVisible()
-  await page.getByRole("button", {name:"Add Lead"}).click()
-  const form=page.getByRole("dialog")
+  await page.getByRole("button", { name: "More lead actions" }).click()
+  await page.getByRole("button", { name: "Classic view" }).click()
+  await expect(page.getByRole("heading", { name: "Leads Intelligence" })).toBeVisible()
+  await page.getByRole("button", { name: "Lead desk" }).click()
+  await expect(page.getByText("Sales funnel", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Add Lead" }).click()
+  const form = page.getByRole("dialog")
   await form.getByLabel("Full name").fill("Aarav")
   await expect(form.getByText("Possible matches")).toBeVisible()
-  await form.getByRole("button",{name:"Cancel"}).click()
+  await form.getByRole("button", { name: "Cancel" }).click()
 
   await page.goto("/pipeline", { waitUntil: "domcontentloaded" })
   await expect(page.getByRole("heading", { name: "Deal pipeline", exact: true, level: 2 })).toBeVisible()

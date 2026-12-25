@@ -817,6 +817,10 @@ operationsRouter.post("/deals", requirePermission("deals.write"), async (req: Au
     if(input.buyerProfileId&&!await prisma.buyerProfile.findFirst({where:{id:input.buyerProfileId,organizationId}}))throw new Conflict("Unknown buyer")
     if(input.buyerProfileId&&!FINANCIAL_ROLES.has(req.auth!.membershipRole||""))throw new OperationalError("Manager approval required",403)
     if(input.terms?.commissionRate!==undefined)input.brokerage=Math.round((input.grossPrice-input.discount)*input.terms.commissionRate)/100
+    if(input.paymentSchedule?.length){
+      const scheduled=input.paymentSchedule.reduce((sum,line)=>sum+Math.round(line.amount*100),0)
+      if(scheduled!==Math.round((input.grossPrice-input.discount)*100)||input.paymentSchedule.some((s,i)=>i>0&&s.dueDate<input.paymentSchedule![i-1]!.dueDate))throw new Conflict("Installments must be in date order and total the net value")
+    }
     if (input.discount >= input.grossPrice) {
       res.status(400).json({ error: "Discount must be less than gross price" })
       return
@@ -883,7 +887,8 @@ operationsRouter.post(
           throw new OperationalError(`Unit ${unit.unitNumber} is ${unit.status} and cannot be reserved`, 409)
         }
         if(current.assignedAgentId!==req.auth!.userId&&!FINANCIAL_ROLES.has(req.auth!.membershipRole||""))throw new OperationalError("Not assigned to this deal",403)
-        if(Number(current.discount)>0&&!current.approvedBy)throw new Conflict("Manager approval required for discount")
+        if((Number(current.discount)>0||Number(unit.listingPrice)>Number(current.netSaleValue))&&!current.approvedBy)throw new Conflict("Manager approval required for discounted or below-list sales")
+        if(unit.legacyPropertyId)await tx.property.updateMany({where:{organizationId:current.organizationId,id:unit.legacyPropertyId,unitNumber:unit.unitNumber},data:{status:"Reserved"}})
         if(unit.legacyPropertyId)await tx.propertyUnit.updateMany({where:{organizationId:current.organizationId,propertyId:unit.legacyPropertyId,unitNumber:unit.unitNumber},data:{status:"Reserved"}})
         await tx.inventoryUnit.update({
           where: { id: unit.id,status:unit.status },
@@ -949,6 +954,7 @@ operationsRouter.post(
           data: { status: "Sold", statusChangedAt: input.agreementExecutedAt },
         })
         if (soldUnit.legacyPropertyId) {
+          await tx.property.updateMany({where:{organizationId,id:soldUnit.legacyPropertyId,unitNumber:soldUnit.unitNumber},data:{status:"Sold"}})
           await tx.propertyUnit.updateMany({
             where: {
               organizationId: req.auth!.organizationId,
@@ -1022,6 +1028,7 @@ operationsRouter.post(
             data: { status: "Available", statusChangedAt: new Date() },
           })
           if (releasedUnit.legacyPropertyId) {
+            await tx.property.updateMany({where:{organizationId:current.organizationId,id:releasedUnit.legacyPropertyId,unitNumber:releasedUnit.unitNumber},data:{status:"Available"}})
             await tx.propertyUnit.updateMany({
               where: {
                 organizationId: req.auth!.organizationId,

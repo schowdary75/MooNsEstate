@@ -1,4 +1,4 @@
-import {Stock} from "./Stock"
+import {Stock,ProjectRecords} from "./Stock"
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -329,11 +329,11 @@ export function ProjectsPage() {
             {!inventory.isPending && !inventory.data?.structures.length && <Card><CardContent className="grid min-h-64 place-items-center p-8 text-center"><div><Grid3X3 className="mx-auto size-10 text-muted-foreground" /><CardTitle className="mt-3">No operational inventory yet</CardTitle><p className="mt-2 text-sm text-muted-foreground">Generate every flat in the tower from one template.</p>{canManage && <Button className="mt-4" onClick={() => setGeneratorOpen(true)}><Sparkles /> Generate inventory</Button>}</div></CardContent></Card>}
           </TabsContent>
           <TabsContent value="pricing"><UnitRegister structures={inventory.data?.structures || []} mode="pricing" /></TabsContent>
-          <TabsContent value="media"><EmptyWorkspace icon={Images} title="Project media library" description="Project photography, videos, virtual tours and floor plans remain linked to the marketing listing during compatibility migration." /></TabsContent>
-          <TabsContent value="documents"><EmptyWorkspace icon={FileText} title="Project documents" description="RERA certificates, approvals, brochures and agreement templates are organized here." /></TabsContent>
+          <TabsContent value="media"><ProjectRecords view="media" structures={inventory.data?.structures||[]} projectId={selectedProjectId} /></TabsContent>
+          <TabsContent value="documents"><ProjectRecords view="documents" structures={inventory.data?.structures||[]} projectId={selectedProjectId} /></TabsContent>
           <TabsContent value="deals"><DealRegister deals={deals.data || []} /></TabsContent>
-          <TabsContent value="collections"><EmptyWorkspace icon={WalletCards} title="Collections schedule" description="Confirmed receipts are connected to each executed agreement and surfaced in management reporting." /></TabsContent>
-          <TabsContent value="audit"><EmptyWorkspace icon={CheckCircle2} title="Audit trail enabled" description="Generation, reservation, agreement, collection, expense and cancellation events preserve actor and timestamp details." /></TabsContent>
+          <TabsContent value="collections"><ProjectRecords view="collections" structures={inventory.data?.structures||[]} projectId={selectedProjectId} /></TabsContent>
+          <TabsContent value="audit"><ProjectRecords view="audit" structures={inventory.data?.structures||[]} projectId={selectedProjectId} /></TabsContent>
         </Tabs>
 
         <Dialog open={generatorOpen} onOpenChange={setGeneratorOpen}>
@@ -393,10 +393,6 @@ export function ProjectsPage() {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <div><Label className="mb-1.5 block text-xs font-semibold">{label}</Label>{children}</div>
-}
-
-function EmptyWorkspace({ icon: Icon, title, description }: { icon: typeof Images; title: string; description: string }) {
-  return <Card><CardContent className="grid min-h-64 place-items-center p-8 text-center"><div><Icon className="mx-auto size-10 text-muted-foreground" /><CardTitle className="mt-3">{title}</CardTitle><p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">{description}</p></div></CardContent></Card>
 }
 
 function UnitRegister({ structures, mode }: { structures: InventoryStructure[]; mode: "pricing" }) {
