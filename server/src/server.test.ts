@@ -461,11 +461,28 @@ describe("operational inventory and agreement reporting", () => {
       const unit = inventory.body.data.structures[0].levels[0].units[0]
       expect(unit.unitNumber).toBe("101")
 
+      const auth="Bearer "+token
+      const channel=await request(app).post("/api/v1/channels").set("Authorization",auth).send({source:"Google",campaign:"Test homes",webhook:true})
+      expect(channel.status).toBe(200)
+      const hook="/api/capture/"+channel.body.data.id
+      const body={lead_id:"event1",google_key:channel.body.key,user_column_data:[{column_id:"FULL_NAME",string_value:"Test Buyer"},{column_id:"PHONE_NUMBER",string_value:"+91 98765 43210"},{column_id:"EMAIL",string_value:"buyer@example.test"}]}
+      expect((await request(app).post(hook).send({...body,google_key:"bad"})).status).toBe(403)
+      for(const r of await Promise.all([1,2].map(()=>request(app).post(hook).send(body))))expect(r.status).toBe(200)
+      const repeat=await request(app).post("/api/v1/leads").set("Authorization",auth).send({leadName:"Test Buyer",leadPhoneNumber:"9876543210",leadEmail:"BUYER@example.test",leadSource:"Walk-in"})
+      expect(repeat.body.repeat).toBe(true)
+      const leadId=repeat.body.data.id
+      expect(repeat.body.data.assignedTo).toBe(user.id)
+      expect(await prisma.attributionTouch.count({where:{leadId}})).toBe(2)
+      const stage=await request(app).patch("/api/v1/leads/"+leadId).set("Authorization",auth).send({leadStatus:"Qualified",consentStatus:"granted"})
+      expect(stage.body.data.leadSource).toBe("Google")
+      const opportunity=await request(app).post("/api/v1/leads/"+leadId+"/opportunity").set("Authorization",auth).send({name:"Test opportunity",amount:10000000})
+      expect(opportunity.status).toBe(201)
       const firstDeal = await request(app)
         .post("/api/v1/deals")
         .set("Authorization", `Bearer ${token}`)
         .send({
           unitId: unit.id,
+          leadId,opportunityId:opportunity.body.data.id,
           grossPrice: 10_000_000,
           discount: 500_000,
           baseCost: 7_000_000,
@@ -489,6 +506,9 @@ describe("operational inventory and agreement reporting", () => {
         .set("Authorization", `Bearer ${token}`)
       expect(competingReservation.status).toBe(409)
 
+      const book=await request(app).post("/api/v1/deals/"+firstDealId+"/book").set("Authorization",auth)
+      expect(book.status).toBe(204)
+      expect((await prisma.inventoryUnit.findUniqueOrThrow({where:{id:unit.id}})).status).toBe("Booked")
       const executedAt = new Date()
       const executed = await request(app)
         .post(`/api/v1/deals/${firstDealId}/execute`)
@@ -498,6 +518,10 @@ describe("operational inventory and agreement reporting", () => {
           agreementExecutedAt: executedAt.toISOString(),
         })
       expect(executed.status).toBe(200)
+      expect((await prisma.lead.findUniqueOrThrow({where:{id:leadId}})).leadStatus).toBe("Converted")
+      expect((await prisma.opportunity.findUniqueOrThrow({where:{id:opportunity.body.data.id}})).stage).toBe("Closed Won")
+      const feedback=await prisma.conversionDispatch.findMany({where:{leadId,provider:"google"}})
+      expect(feedback.map(f=>f.eventName).sort()).toEqual(["BookingCompleted","Purchase","QualifiedLead"])
       expect(executed.body.data.developerGrossProfit).toBe(2_200_000)
 
       const payment = await request(app)
@@ -536,6 +560,15 @@ describe("operational inventory and agreement reporting", () => {
         where: { organizationId: organization.id },
         select: { id: true },
       })
+      const scope={where:{organizationId:organization.id}}
+      await prisma.conversionDispatch.deleteMany(scope)
+      await prisma.providerWebhookEvent.deleteMany(scope)
+      await prisma.leadChannel.deleteMany(scope)
+      await prisma.activityEvent.deleteMany(scope)
+      await prisma.attributionTouch.deleteMany(scope)
+      await prisma.followUp.deleteMany(scope)
+      await prisma.opportunity.deleteMany(scope)
+      await prisma.lead.deleteMany(scope)
       await prisma.dealPayment.deleteMany({ where: { organizationId: organization.id } })
       await prisma.dealExpense.deleteMany({ where: { organizationId: organization.id } })
       await prisma.auditEvent.deleteMany({ where: { organizationId: organization.id } })

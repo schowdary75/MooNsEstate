@@ -1,4 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto"
+import {outcome,Conflict} from "../intake.js"
 import { Router } from "express"
 import { z } from "zod"
 import prisma from "../../db/prisma.js"
@@ -7,7 +8,7 @@ import { env } from "../env.js"
 import { requireWritableSubscription } from "../entitlements.js"
 
 const UNIT_STATUSES = ["Available", "Hold", "Reserved", "Booked", "Sold", "Blocked", "Cancelled"] as const
-const ACTIVE_DEAL_STATUSES = ["Reserved", "AgreementExecuted"]
+const ACTIVE_DEAL_STATUSES = ["Reserved","Booked", "AgreementExecuted"]
 const FINANCIAL_ROLES = new Set(["platform_owner", "organization_owner", "organization_admin", "sales_manager", "finance"])
 
 class OperationalError extends Error {
@@ -90,6 +91,7 @@ const inventoryGenerationInput = z.object({
 })
 
 const dealInput = z.object({
+  terms:z.object({broker:z.string().max(120).optional(),commissionRate:z.number().min(0).max(100).optional(),offer:z.string().max(2000).optional()}).optional(),
   unitId: z.string().uuid(),
   leadId: z.string().uuid().optional().nullable(),
   contactId: z.string().uuid().optional().nullable(),
@@ -808,6 +810,13 @@ operationsRouter.get("/deals", requirePermission("deals.read"), async (req: Auth
 operationsRouter.post("/deals", requirePermission("deals.write"), async (req: AuthRequest, res, next) => {
   try {
     const input = dealInput.parse(req.body)
+    const organizationId=req.auth!.organizationId
+    if(input.leadId&&!await prisma.lead.findFirst({where:{id:input.leadId,organizationId,deleted:false}}))throw new Conflict("Unknown lead")
+    if(input.opportunityId&&!await prisma.opportunity.findFirst({where:{id:input.opportunityId,organizationId,deleted:false,leadId:input.leadId||null}}))throw new Conflict("Select an opportunity for this lead")
+    if(input.assignedAgentId&&!await prisma.membership.findFirst({where:{organizationId,userId:input.assignedAgentId,status:"active"}}))throw new Conflict("Unknown agent")
+    if(input.buyerProfileId&&!await prisma.buyerProfile.findFirst({where:{id:input.buyerProfileId,organizationId}}))throw new Conflict("Unknown buyer")
+    if(input.buyerProfileId&&!FINANCIAL_ROLES.has(req.auth!.membershipRole||""))throw new OperationalError("Manager approval required",403)
+    if(input.terms?.commissionRate!==undefined)input.brokerage=Math.round((input.grossPrice-input.discount)*input.terms.commissionRate)/100
     if (input.discount > input.grossPrice) {
       res.status(400).json({ error: "Discount cannot exceed the gross price" })
       return
@@ -837,6 +846,7 @@ operationsRouter.post("/deals", requirePermission("deals.write"), async (req: Au
         assignedAgentId: input.assignedAgentId || req.auth!.userId,
         dealNumber: `DEAL-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${randomUUID().slice(0, 6).toUpperCase()}`,
         currency: organization.currency,
+        approvedBy: FINANCIAL_ROLES.has(req.auth!.membershipRole||"")?req.auth!.userId:null,
         netSaleValue: input.grossPrice - input.discount,
         baseCost: input.baseCost ?? decimalNumber(unit.baseCost),
         createdBy: req.auth!.userId,
@@ -869,11 +879,14 @@ operationsRouter.post(
         const unit = await tx.inventoryUnit.findFirstOrThrow({
           where: { id: current.unitId, organizationId: req.auth!.organizationId },
         })
-        if (!["Available", "Hold", "Reserved"].includes(unit.status)) {
+        if (!["Available", "Hold", ...(current.status==="Reserved"?["Reserved"]:[])].includes(unit.status)) {
           throw new OperationalError(`Unit ${unit.unitNumber} is ${unit.status} and cannot be reserved`, 409)
         }
+        if(current.assignedAgentId!==req.auth!.userId&&!FINANCIAL_ROLES.has(req.auth!.membershipRole||""))throw new OperationalError("Not assigned to this deal",403)
+        if(Number(current.discount)>0&&!current.approvedBy)throw new Conflict("Manager approval required for discount")
+        if(unit.legacyPropertyId)await tx.propertyUnit.updateMany({where:{organizationId:current.organizationId,propertyId:unit.legacyPropertyId,unitNumber:unit.unitNumber},data:{status:"Reserved"}})
         await tx.inventoryUnit.update({
-          where: { id: unit.id },
+          where: { id: unit.id,status:unit.status },
           data: { status: "Reserved", statusChangedAt: new Date() },
         })
         return tx.salesDeal.update({
@@ -897,14 +910,14 @@ operationsRouter.post(
         agreementExecutedAt: z.coerce.date().default(() => new Date()),
         documents: z.array(z.object({
           name: z.string().trim().min(1).max(180),
-          url: z.string().url(),
+          url: z.string().url().startsWith("https://"),
         })).max(50).optional(),
       }).parse(req.body)
       const deal = await prisma.$transaction(async (tx) => {
         const current = await tx.salesDeal.findFirstOrThrow({
           where: { id: String(req.params.dealId), organizationId: req.auth!.organizationId },
         })
-        if (!["Draft", "Reserved"].includes(current.status)) {
+        if (!["Draft", "Reserved","Booked"].includes(current.status)) {
           throw new OperationalError("Only a draft or reserved deal can execute an agreement", 409)
         }
         const competing = await tx.salesDeal.findFirst({
@@ -915,8 +928,19 @@ operationsRouter.post(
           },
         })
         if (competing) throw new OperationalError("This unit is already reserved or sold in another deal", 409)
+        if(Number(current.discount)>0&&!current.approvedBy)throw new Conflict("Approve the discount first")
+        const organizationId=current.organizationId
+        const actorUserId=req.auth!.userId
+        if(current.leadId){
+          const lead=await tx.lead.update({where:{id:current.leadId,organizationId,deleted:false},data:{leadStatus:"Converted",convertedAt:input.agreementExecutedAt}})
+          await outcome(tx,lead,"Purchase",current.id,Number(current.netSaleValue),current.currency)
+          await tx.followUp.updateMany({where:{organizationId,leadId:lead.id,status:"pending"},data:{status:"cancelled",outcome:"Sale completed"}})
+          await tx.automationEnrollment.updateMany({where:{organizationId,leadId:lead.id,status:"active"},data:{status:"paused",pausedReason:"Sale completed"}})
+          await tx.activityEvent.create({data:{organizationId,leadId:lead.id,actorUserId,type:"sale.completed",title:"Sale completed · "+current.dealNumber}})
+        }
+        if(current.opportunityId)await tx.opportunity.update({where:{id:current.opportunityId,organizationId},data:{stage:"Closed Won",amount:String(current.netSaleValue),probability:"100"}})
         const soldUnit = await tx.inventoryUnit.update({
-          where: { id: current.unitId },
+          where: { id: current.unitId,organizationId,status:current.status==="Draft"?{in:["Available","Hold"]}:current.status },
           data: { status: "Sold", statusChangedAt: input.agreementExecutedAt },
         })
         if (soldUnit.legacyPropertyId) {
@@ -971,9 +995,16 @@ operationsRouter.post(
             id: { not: current.id },
           },
         })
-        if (!competing) {
+        if(current.status==="AgreementExecuted"){
+          if(current.opportunityId)await tx.opportunity.updateMany({where:{organizationId:current.organizationId,id:current.opportunityId},data:{stage:"Closed Lost",probability:"0"}})
+          if(current.leadId&&!await tx.salesDeal.findFirst({where:{organizationId:current.organizationId,leadId:current.leadId,status:"AgreementExecuted"}})){
+            await tx.lead.updateMany({where:{organizationId:current.organizationId,id:current.leadId},data:{convertedAt:null,leadStatus:"Closed Lost"}})
+          }
+        }
+        await tx.conversionDispatch.updateMany({where:{organizationId:current.organizationId,eventId:{endsWith:":"+current.id},status:{in:["queued","failed"]}},data:{status:"cancelled"}})
+        if (!competing && current.status!=="Draft") {
           const releasedUnit = await tx.inventoryUnit.update({
-            where: { id: current.unitId },
+            where: { id: current.unitId,organizationId:current.organizationId,status:current.status==="AgreementExecuted"?"Sold":current.status },
             data: { status: "Available", statusChangedAt: new Date() },
           })
           if (releasedUnit.legacyPropertyId) {

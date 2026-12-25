@@ -5,6 +5,7 @@ import { AuthProvider, ProtectedRoute, useAuth } from "./auth"
 import { LoginPage } from "./LoginPage"
 import { legacyRedirects, modules } from "./modules"
 
+const CapturePage=lazy(()=>import("./Enquiry").then(m=>({default:m.CapturePage})))
 const OperationsDashboardPage = lazy(() =>
   import("./OperationsDashboardPage").then((module) => ({ default: module.OperationsDashboardPage })))
 const DashboardPage = lazy(() =>
@@ -76,6 +77,7 @@ export function App() {
   return (
     <AuthProvider>
       <Routes>
+        <Route path="/enquire/:id" element={page(<CapturePage/>)}/>
         <Route path="/sign-in" element={<LoginPage />} />
         <Route path="/discover" element={page(<BuyerPortalPage />)} />
         <Route path="/portal/verify" element={page(<PortalVerifyPage />)} />

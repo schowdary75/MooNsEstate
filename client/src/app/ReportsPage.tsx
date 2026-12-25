@@ -1,3 +1,4 @@
+import {Attribution} from "./Stock"
 import { useQuery } from "@tanstack/react-query"
 import {
   Bar,
@@ -62,6 +63,7 @@ export function ReportsPage() {
         </div>
       </div>
 
+      <Attribution/>
       {analytics.isError ? (
         <Card><CardContent className="grid min-h-64 place-items-center p-8 text-center">
           <div><CardTitle>Reporting is temporarily unavailable.</CardTitle><Button className="mt-4" variant="outline" onClick={() => analytics.refetch()}>Try again</Button></div>

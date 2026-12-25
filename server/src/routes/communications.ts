@@ -20,7 +20,7 @@ const messageInput = z.object({
 })
 
 const integrationInput = z.object({
-  provider: z.enum(["meta", "resend", "exotel", "sarvam", "razorpay", "stripe", "storage"]),
+  provider: z.enum(["meta", "resend", "exotel", "sarvam", "razorpay", "stripe", "storage", "google", "nurture"]),
   externalAccountId: z.string().max(200).optional(),
   config: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
 })
@@ -45,13 +45,13 @@ communicationsRouter.get("/integrations", async (req: AuthRequest, res, next) =>
       },
       orderBy: { provider: "asc" },
     })
-    const providers = ["meta", "resend", "exotel", "sarvam", "razorpay", "stripe", "storage"] as const
+    const providers = ["meta", "resend", "exotel", "sarvam", "razorpay", "stripe", "storage", "google", "nurture"] as const
     res.json({
       data: providers.map((provider) =>
         configured.find((item) => item.provider === provider)
         || {
           provider,
-          status: providerSetup[provider] ? "configured" : "setup_required",
+          status: providerSetup[provider as keyof typeof providerSetup] ? "configured" : "setup_required",
           externalAccountId: null,
         },
       ),
