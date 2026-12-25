@@ -115,7 +115,8 @@ DEPENDENCY_STATE="$(
     const fs = require('fs');
     const lockHash = crypto
       .createHash('sha256')
-      .update(fs.readFileSync('package-lock.json'))
+      .update(fs.readFileSync('server/package-lock.json'))
+      .update(fs.readFileSync('client/package-lock.json'))
       .digest('hex');
     process.stdout.write([
       lockHash,
@@ -127,10 +128,8 @@ DEPENDENCY_STATE="$(
 )"
 
 DEPENDENCIES_READY=false
-if [[ -d "$ROOT_DIR/node_modules" &&
-      -f "$ROOT_DIR/node_modules/.bin/concurrently" &&
-      -f "$ROOT_DIR/node_modules/.bin/prisma" &&
-      -f "$ROOT_DIR/node_modules/.bin/vite" &&
+if [[ -f "$ROOT_DIR/server/node_modules/.bin/prisma" &&
+      -f "$ROOT_DIR/client/node_modules/.bin/vite" &&
       -f "$DEPENDENCY_STATE_FILE" &&
       "$(tr -d '[:space:]' < "$DEPENDENCY_STATE_FILE")" == "$DEPENDENCY_STATE" ]]; then
   DEPENDENCIES_READY=true
@@ -141,7 +140,8 @@ if [[ "$DEPENDENCIES_READY" == "true" ]]; then
 else
   say "Installing exact dependencies..."
   rm -f "$DEPENDENCY_STATE_FILE"
-  npm ci
+  npm --prefix server ci
+  npm --prefix client ci
   printf '%s\n' "$DEPENDENCY_STATE" > "$DEPENDENCY_STATE_FILE"
 fi
 
@@ -150,17 +150,17 @@ npm run prisma:generate
 if [[ -f "$MANAGED_MARKER" ]]; then
   (
     cd "$ROOT_DIR/server"
-    ../node_modules/.bin/prisma db push --schema prisma/schema.prisma --skip-generate
+    ./node_modules/.bin/prisma db push --schema prisma/schema.prisma --skip-generate
   )
 else
   (
     cd "$ROOT_DIR/server"
-    ../node_modules/.bin/prisma migrate deploy --schema prisma/schema.prisma
+    ./node_modules/.bin/prisma migrate deploy --schema prisma/schema.prisma
   )
 fi
 
 if [[ -f "$MANAGED_MARKER" && ! -f "$RUNTIME_DIR/admin-created" ]]; then
-  npm run admin:reset --workspace moonestates-server
+  npm --prefix server run admin:reset
   : > "$RUNTIME_DIR/admin-created"
 fi
 

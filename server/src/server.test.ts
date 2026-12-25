@@ -11,6 +11,9 @@ import { hasSystemPermission } from "./tenancy.js"
 
 describe("provider and permission helpers", () => {
   it("normalizes Indian contact identifiers consistently", () => {
+    expect(normalizePhone("09876543210")).toBe("+919876543210")
+    expect(normalizePhone("00919876543210")).toBe("+919876543210")
+    expect(normalizePhone("+3312345678")).toBe("+3312345678")
     expect(normalizePhone("98765 43210")).toBe("+919876543210")
     expect(normalizePhone("+91-98765-43210")).toBe("+919876543210")
     expect(normalizeEmail("  Buyer@Example.COM ")).toBe("buyer@example.com")

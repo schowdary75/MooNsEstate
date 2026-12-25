@@ -167,7 +167,7 @@ export function ProjectsPage() {
   })
   const selectedProject = projects.data?.find((project) => project.id === selectedProjectId)
   const overview = useQuery({
-    queryKey: ["project-overview", selectedProjectId],
+    queryKey: ["project-overview", selectedProjectId],refetchInterval:15000,
     enabled: Boolean(selectedProjectId),
     queryFn: async () => (await api.get<{ data: Overview }>(`/v1/projects/${selectedProjectId}/overview`)).data.data,
   })
@@ -280,14 +280,14 @@ export function ProjectsPage() {
           <div>
             <Button variant="ghost" className="-ml-3 mb-3" onClick={() => setSelectedProjectId("")}><ArrowLeft /> All projects</Button>
             <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{selectedProject.builder || "Independent project"} · {selectedProject.reraId || "RERA not recorded"}</p>
-            <h1 className="mt-1 font-display text-4xl sm:text-6xl">{selectedProject.name}</h1>
+            <h1 className="mt-1 text-3xl font-semibold">{selectedProject.name}</h1>
             <p className="mt-2 text-sm text-muted-foreground">{selectedProject.location || selectedProject.address || "Location not recorded"}</p>
           </div>
           {canManage && <Button onClick={() => { setPreview(null); setGeneratorOpen(true) }}><Sparkles /> Generate inventory</Button>}
         </section>
 
-        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {metrics.map(([label, value]) => <Card key={String(label)}><CardContent className="p-4"><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</p><p className="mt-1 font-display text-2xl">{value}</p></CardContent></Card>)}
+        <section className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+          {metrics.map(([label, value]) => <Card key={String(label)}><CardContent className="px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</p><p className="mt-1 text-base font-semibold">{value}</p></CardContent></Card>)}
         </section>
 
         <Tabs defaultValue="inventory" className="space-y-5">

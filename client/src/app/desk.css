@@ -15,7 +15,7 @@
 .estate :is(input:not([type=checkbox]),textarea,select){display:block;max-width:100%;border:1px solid #dce1ed;padding:9px 10px;border-radius:8px;background:white;font-size:13px;color:var(--ink);font-weight:400}
 .estate :is(input,select,textarea):focus{outline:2px solid #8795ff;outline-offset:1px}
 .estate label{display:grid;gap:5px;font-size:12px;font-weight:600}.estate label>*{width:100%}
-.estate .stack{display:grid;gap:12px;align-content:start}
+.estate.stack,.estate .stack{display:grid;gap:12px;align-content:start}
 .estate .pair,.estate .metrics,.estate .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .estate .metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
 .estate .split{grid-template-columns:minmax(0,1.7fr) minmax(335px,1fr);align-items:start}
@@ -38,7 +38,7 @@
 .estate .lane{background:#f3f6fb;flex:0 0 220px;border-radius:12px;border-top:3px solid var(--tone);padding:10px;min-height:240px}
 .estate .lane button{width:100%;display:grid;gap:6px;text-align:left;margin-top:10px}
 .estate .unit{display:grid;gap:3px;place-items:center;min-height:68px;border:1px solid color-mix(in srgb,var(--tone) 26%,white);border-radius:9px;color:var(--tone);background:var(--tint);padding:7px;transition:transform .18s}
-.estate .unit span{font-size:10px}.estate .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(83px,1fr));gap:7px}
+.estate .unit span{font-size:10px}.estate .row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(74px,1fr);gap:6px;padding:3px 0}.estate .levels{max-width:100%;overflow:auto;max-height:68vh}.estate .levels .row{min-width:max-content}.estate .levels .floor{display:flex;gap:8px;align-items:center;width:max-content;min-width:100%}.estate .floor>b{position:sticky;left:0;background:white;min-width:60px;z-index:1}.estate .floor .unit{width:74px}.estate .levels .row{flex:1}
 .estate .line{border-top:1px solid var(--line);padding-top:13px}
 .estate .rail{max-height:85vh;overflow:auto;position:sticky;top:70px;scrollbar-width:thin}
 .estate .warn{color:#b2254c}.estate .accent{color:var(--accent)}

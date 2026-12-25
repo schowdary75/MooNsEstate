@@ -64,7 +64,8 @@ export async function receive(organizationId:string,input:z.infer<typeof intake>
       const key={provider:event.provider,externalEventId:organizationId+":"+event.id}
       const seen=await tx.providerWebhookEvent.findUnique({where:{provider_externalEventId:key}})
       if(seen){
-        const id=(seen.payload as {leadId:string}).leadId
+        if(seen.status!=="processed")throw new Conflict("Pending identity review")
+        const id=z.string().uuid().parse((seen.payload as {leadId:string}).leadId)
         const lead=await tx.lead.findFirstOrThrow({where:{id,organizationId}})
         return {lead,repeat:true,replay:true}
       }
@@ -80,9 +81,10 @@ export async function receive(organizationId:string,input:z.infer<typeof intake>
     const team=await tx.membership.findMany({where:{organizationId,status:"active",user:{deleted:false},role:{in:["agent","sales_manager","organization_owner","organization_admin","platform_owner"]}},orderBy:[{lastAssignedAt:"asc"},{id:"asc"}]})
     const ranked=team.map(m=>({...m,score:fit(m.routing,input.requirements,m.role)})).filter(m=>m.score>=0).sort((a,b)=>b.score-a.score)
     if(input.assignedTo&&!team.some(m=>m.userId===input.assignedTo))throw new Conflict("Choose an active sales member")
-    const assignedTo=old?.assignedTo||input.assignedTo||ranked[0]?.userId||null
+    const retained=team.find(m=>m.userId===old?.assignedTo)
+    const assignedTo=retained?.userId||input.assignedTo||ranked[0]?.userId||null
     const now=new Date(),due=new Date(now.getTime()+300000)
-    if(!old?.assignedTo&&assignedTo)await tx.membership.update({where:{organizationId_userId:{organizationId,userId:assignedTo}},data:{lastAssignedAt:now}})
+    if(!retained&&assignedTo)await tx.membership.update({where:{organizationId_userId:{organizationId,userId:assignedTo}},data:{lastAssignedAt:now}})
     const lead=old?await tx.lead.update({where:{id:old.id},data:{assignedTo,
       ...(event?.meta&&!old.metaLeadId?{metaLeadId:event.meta}:{}),
       ...(!old.phoneE164&&phone?{phoneE164:phone,leadPhoneNumber:input.leadPhoneNumber}:{}),

@@ -74,6 +74,7 @@ growth.put("/routing/:id",requirePermission("leads.write"),async(req:AuthRequest
  await db.auditEvent.create({data:{organizationId,actorUserId:req.auth!.userId,action:"routing.updated",entityId:String(req.params.id),metadata:rule}})
  res.json({data:rule})
 })
+const ownedChannels=async(organizationId:string)=>({in:(await db.leadChannel.findMany({where:{organizationId},select:{id:true}})).map(c=>c.id)})
 growth.get("/lead-desk",requirePermission("leads.read"),async(req:AuthRequest,res)=>{
  const organizationId=req.auth!.organizationId
  const where={organizationId}
@@ -83,7 +84,7 @@ growth.get("/lead-desk",requirePermission("leads.read"),async(req:AuthRequest,re
   db.opportunity.findMany({where:{...where,deleted:false},select:{leadId:true,id:true,stage:true,amount:true,opportunityName:true}}),
   db.siteVisit.findMany({where,select:{id:true,leadId:true,scheduledAt:true,status:true}}),
   db.conversionDispatch.findMany({where,select:{id:true,leadId:true,provider:true,eventName:true,status:true,createdDate:true}}),
-  canManageSales(req.auth!.membershipRole)?db.providerWebhookEvent.findMany({where:{...where,status:"review"},select:{id:true,payload:true}}):[]
+  canManageSales(req.auth!.membershipRole)?db.providerWebhookEvent.findMany({where:{...where,status:"review",provider:await ownedChannels(organizationId)},select:{id:true,payload:true}}):[]
  ])
  res.json({data:{...org,leads,opportunities,visits,events,reviews}})
 })
@@ -92,7 +93,7 @@ growth.post("/identity/:id",requirePermission("leads.write"),async(req:AuthReque
  const organizationId=req.auth!.organizationId
  const leadId=z.string().uuid().parse(req.body.leadId)
  await db.$transaction(async tx=>{
-  const item=await tx.providerWebhookEvent.findFirstOrThrow({where:{id:String(req.params.id),organizationId,status:"review"}})
+  const item=await tx.providerWebhookEvent.findFirstOrThrow({where:{id:String(req.params.id),organizationId,status:"review",provider:await ownedChannels(organizationId)}})
   await tx.lead.findFirstOrThrow({where:{id:leadId,organizationId,deleted:false}})
   if(!(await tx.providerWebhookEvent.updateMany({where:{id:item.id,status:"review"},data:{status:"processed",processedAt:new Date(),payload:{leadId}}})).count)throw new Conflict("Already resolved")
   await tx.activityEvent.create({data:{organizationId,leadId,type:"lead.repeat",actorUserId:req.auth!.userId,title:"Enquiry matched by manager",metadata:item.payload as object}})

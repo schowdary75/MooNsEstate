@@ -28,7 +28,7 @@ export function useAction(){
  }
  return {pending,run}
 }
-export const idPhone=(s:string)=>{let n=String(s||"").replace(/\D/g,"");return n.length===10?"91"+n:n}
+export const idPhone=(s:string)=>{let n=String(s||"").replace(/\D/g,"");return String(s).trim().startsWith("+")?n:n.startsWith("00")?n.slice(2):n.length===11&&n.startsWith("0")?"91"+n.slice(1):n.length===10?"91"+n:n}
 export function score(l:any){
  const q=l.requirements||{}
  return (q.interest==="Ready"?40:q.interest==="Interested"?25:5)+(q.budget?25:0)+(q.days!=null&&q.days<=30?25:q.days<=90?15:0)+(q.project||q.type?10:0)

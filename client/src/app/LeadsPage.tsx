@@ -78,7 +78,7 @@ export function LeadsPage(){
  <div className="strip">{["",...stageList].map(t=><button className={"stat "+(stage===t?"active":"")} style={tone(t)} key={t} onClick={()=>choose(day,t)}><span>{t||"All stages"}</span><b>{range.filter(l=>!t||status(l)===t).length}</b></button>)}</div>
  <div className="bar"><div className="actions"><Search size={16}/><input type="search" aria-label="Search leads" placeholder="Name, phone, project, campaign…" style={{width:245}} value={query} onChange={e=>search(e.target.value)}/>
  <select aria-label="Source" value={source} onChange={e=>filter(e.target.value)}><option value="">All sources</option>{options([...new Set(leads.map(l=>l.leadSource).filter(Boolean))])}</select>
- <select aria-label="Queue" value={queue} onChange={e=>setQueue(e.target.value)}>{options(Object.keys(tests))}</select><button onClick={reset}>Reset</button></div>
+ <select aria-label="Queue" value={queue||"All queues"} onChange={e=>setQueue(e.target.value)}>{options(Object.keys(tests))}</select><button onClick={reset}>Reset</button></div>
  <div className="actions">{["List","Board"].map(m=><button key={m} className={m===mode?"primary":"act"} onClick={()=>{view(m);setStage("")}}>{m}</button>)}</div></div>
  {checked.length>0&&<div className="actions"><button className="primary" onClick={()=>show("Schedule check-in")}>Schedule check-in · {checked.length}</button><button onClick={()=>check([])}>Clear selection</button></div>}
  <div className="split"><section className="stack">
@@ -116,7 +116,7 @@ function Detail({l,data,members,tasks,manager,setTab}:any){
  const patch=(body:any)=>run("leads/"+l.id,body,"Lead updated","patch")
  const urls:Row={instagram:"https://ig.me/m/",snapchat:"https://www.snapchat.com/add/",x:"https://x.com/"}
  return <aside className="panel stack rail enter"><div className="bar"><h3>{l.leadName}</h3>{chip(status(l))}</div>
- <div className="bar"><span>{l.leadPhoneNumber} · {l.leadEmail}<small>{l.leadSource} / {q.campaign||"Direct"} · {stamp(l.createdDate)}</small></span><b className="accent" title="Interest 40 · budget 25 · timeline 25 · property 10">{score(l)}/100</b></div>
+ <div className="bar"><span>{[l.leadPhoneNumber,l.leadEmail].filter(Boolean).join(" · ")}<small>{l.leadSource} / {q.campaign||"Direct"} · {stamp(l.createdDate)}</small></span><b className="accent" title="Interest 40 · budget 25 · timeline 25 · property 10">{score(l)}/100</b></div>
  <div className="actions"><button className="act" onClick={()=>setTab("calls")}><Phone size={14}/>Call</button><button className="act" onClick={()=>setTab("whatsapp")}><MessageCircle size={14}/>WhatsApp</button><button className="act" onClick={()=>setTab("email")}><Mail size={14}/>Email</button><button className="act" onClick={()=>setTab("meta")}>Meta</button>
  {Object.keys(urls).map(k=>q[k]&&<a key={k} target="_blank" rel="noreferrer" className="act" href={urls[k]+encodeURIComponent(q[k])}>{k} ↗</a>)}</div>
  <div className="pair"><label>Stage<select value={status(l)} onChange={e=>patch({leadStatus:e.target.value})}>{options(stages)}</select></label>

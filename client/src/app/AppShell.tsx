@@ -146,7 +146,7 @@ function NavContent({ collapsed = false, close }: { collapsed?: boolean; close?:
     ),
   )?.label
   const [openSections, setOpenSections] = useState<Set<string>>(
-    () => new Set(["Overview", activeSection].filter(Boolean) as string[]),
+    () => new Set(["Overview", "Customers", activeSection].filter(Boolean) as string[]),
   )
 
   useEffect(() => {

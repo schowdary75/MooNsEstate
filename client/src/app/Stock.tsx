@@ -17,7 +17,7 @@ export function Stock({structures,project,deals,canManage}:any){
  const available=units.filter(u=>u.status==="Available")
  const filtered=units.filter(u=>(!block||u.block===block)&&(!filter||u.status===filter)&&[u.block,u.unitNumber,u.unitType,u.facing].join(" ").toLowerCase().includes(query.toLowerCase())
  &&(!match||(u.status==="Available"&&(!q.budget||(Number(u.listingPrice)>0&&Number(u.listingPrice)<=q.budget))&&(!q.type||[u.unitType,u.kind].join(" ").toLowerCase().includes(q.type.toLowerCase())||(["Apartment","Residential"].includes(q.type)&&/bhk|tower|block/i.test(u.unitType+" "+u.kind))))))
- const selected=filtered.find(u=>u.id===unitId)||filtered[0]
+ const selected=filtered.find(u=>u.id===unitId)||filtered.slice().sort((a,b)=>b.level-a.level)[0]
  const deal=deals.find((d:Row)=>d.unitId===selected?.id&&["Booked","Reserved","AgreementExecuted"].includes(d.status))||deals.find((d:Row)=>d.unitId===selected?.id&&d.status==="Draft"&&(!leadId||d.leadId===leadId))
  const cost=(n:number)=>money(n,data?.currency)
  if(!units.length)return <div className="estate panel">No units yet. Generate inventory to add a building, villa phase or plot layout.</div>
@@ -26,7 +26,7 @@ export function Stock({structures,project,deals,canManage}:any){
  return <div className="estate stack">
  <div className="panel bar">
  <div className="actions"><div style={{width:74,height:74,background:"conic-gradient("+gradient+",#d3d8e4 0)",padding:10,borderRadius:"50%"}}><div style={{height:"100%",background:"white",borderRadius:"50%",display:"grid",placeItems:"center"}}><b>{units.length}</b></div></div>
- <div><h3>{available.length} for sale</h3><small>{project.name} · {structures.length} structures</small></div></div>
+ <div><h3>{available.length} for sale</h3><small>{project.name} · {structures.length} {structures.length===1?"structure":"structures"}</small></div></div>
  <div className="actions">{states.map(s=><button key={s} className={"stat "+(filter===s?"active":"")} style={tone(s)} onClick={()=>{set(filter===s?"":s);only(false)}}>{s} · {units.filter(u=>u.status===s).length}</button>)}</div>
  </div>
  <div className="actions"><input type="search" value={query} placeholder="Unit, type or facing" onChange={e=>search(e.target.value)}/><select value={block} onChange={e=>select(e.target.value)}><option value="">All blocks</option>{options(structures.map((s:Row)=>s.name))}</select>
@@ -38,7 +38,7 @@ export function Stock({structures,project,deals,canManage}:any){
  const list=filtered.filter(u=>u.structureId===s.id).sort((a,b)=>b.level-a.level||a.unitNumber.localeCompare(b.unitNumber,"en",{numeric:true}))
  if(!list.length)return null
  return <div key={s.id} className="panel stack"><div className="bar"><h3>{s.name}</h3><small>{s.kind} · {list.length} units</small></div>
- {[...new Set(list.map(u=>u.floor))].map(f=><div key={f} className="stack line"><b>{f}</b><div className="row">{list.filter(u=>u.floor===f).map(u=><button title={u.unitType+" · "+cost(Number(u.listingPrice))} key={u.id} onClick={()=>pick(u.id)} className={"unit "+(u===selected?"active":"")} style={tone(u.status)}><b>#{u.unitNumber}</b><span>{u.carpetArea?u.carpetArea+" ft²":u.unitType}</span><span>{u.status}</span></button>)}</div></div>)}</div>
+ <div className="levels">{[...new Set(list.map(u=>u.floor))].map(f=><div key={f} className="floor"><b>{f}</b><div className="row">{list.filter(u=>u.floor===f).map(u=><button title={u.unitType+" · "+cost(Number(u.listingPrice))} key={u.id} onClick={()=>pick(u.id)} className={"unit "+(u===selected?"active":"")} style={tone(u.status)}><b>#{u.unitNumber}</b><span>{u.carpetArea?u.carpetArea+" ft²":u.unitType}</span><span>{u.status}</span></button>)}</div></div>)}</div></div>
  })}</section>
  {selected&&<aside className="panel stack enter rail" key={selected.id+leadId+selected.updatedDate}>
  <div className="bar"><h3>{selected.block} · #{selected.unitNumber}</h3><span className="tag" style={tone(selected.status)}>{selected.status}</span></div>
