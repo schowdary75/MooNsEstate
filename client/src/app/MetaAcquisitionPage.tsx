@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useState } from "react"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { BarChart3, IndianRupee, Megaphone, RefreshCw, Target, Users } from "lucide-react"
@@ -91,18 +92,14 @@ export function MetaAcquisitionPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Meta Acquisition</p>
-          <h1 className="font-display text-3xl font-bold">Campaign-to-revenue attribution</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Read-only campaign performance joined with actual CRM outcomes.</p>
-        </div>
+      <header className="page-line period-line">
+        <h1>Campaign attribution</h1>
+        <PageTabs />
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs font-semibold">Since<Input type="date" value={since} onChange={(event) => setSince(event.target.value)} /></label>
-          <label className="text-xs font-semibold">Until<Input type="date" value={until} onChange={(event) => setUntil(event.target.value)} /></label>
+          <label className="text-xs font-semibold"><span className="max-lg:sr-only">Since</span><Input type="date" value={since} onChange={(event) => setSince(event.target.value)} /></label>
+          <label className="text-xs font-semibold"><span className="max-lg:sr-only">Until</span><Input type="date" value={until} onChange={(event) => setUntil(event.target.value)} /></label>
           <Button onClick={() => sync.mutate()} disabled={sync.isPending}>
-            <RefreshCw className={`size-4 ${sync.isPending ? "animate-spin" : ""}`} /> Sync Meta
-          </Button>
+            <RefreshCw className={`size-4 ${sync.isPending ? "animate-spin" : ""}`} /><span className="max-sm:sr-only">Sync Meta</span></Button>
         </div>
       </header>
 

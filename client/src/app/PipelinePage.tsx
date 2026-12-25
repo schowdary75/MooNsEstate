@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useEffect, useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -215,20 +216,15 @@ export function PipelinePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-5 border-b border-black/15 pb-6 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Revenue workspace</p>
-          <h2 className="mt-1 font-display text-4xl tracking-tight sm:text-5xl">Deal pipeline</h2>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Drag opportunities between stages or use the stage selector for an accessible keyboard workflow.
-          </p>
-        </div>
+      <div className="page-line">
+        <h2>Deal pipeline</h2>
+        <PageTabs />
         <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="relative min-w-72">
+          <div className="relative w-36 sm:w-72">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search deals, accounts, owners…" className="pl-9" />
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Search deals, accounts, owners" placeholder="Search" className="pl-9" />
           </div>
-          <Button asChild><Link to="/opportunities"><Target /> Manage opportunities</Link></Button>
+          <Button asChild><Link to="/opportunities"><Target /><span className="max-sm:sr-only">Manage opportunities</span></Link></Button>
         </div>
       </div>
 
@@ -241,7 +237,7 @@ export function PipelinePage() {
           <div><CardTitle>Unable to load the pipeline.</CardTitle><Button className="mt-4" variant="outline" onClick={() => query.refetch()}>Retry</Button></div>
         </CardContent></Card>
       ) : (
-        <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="relative w-full overflow-x-auto pb-4">
           <div className="flex min-w-max gap-4">
             {pipelineStages.map((stage) => (
               <PipelineColumn

@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -216,16 +217,12 @@ export function EmailTemplatesPage() {
   return (
     <div className="space-y-6">
       {/* Header Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">Customer Email Templates</h1>
-          <p className="text-sm text-muted-foreground">
-            Responsive, branded HTML templates for welcome inquiries, site visits, proposals, follow-ups, offer terms, invoices & closing deals.
-          </p>
-        </div>
+      <div className="page-line">
+        <h1>Email templates</h1>
+        <PageTabs />
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => refetch()} className="gap-2">
-            <RefreshCw className="size-4" /> Refresh
+            <RefreshCw className="size-4" /><span className="max-sm:sr-only">Refresh</span>
           </Button>
           <Button onClick={() => handleOpenEdit()} className="gap-2 bg-black text-white hover:bg-black/90">
             <Plus className="size-4" /> Add Template

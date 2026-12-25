@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Building2, Mail, MapPin, Phone, Plus, ShieldCheck } from "lucide-react"
@@ -96,13 +97,10 @@ export function DevelopersPage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-5 border-b border-black/10 pb-6 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted-foreground">Partner onboarding</p>
-          <h1 className="mt-2 font-display text-4xl sm:text-6xl">Builders & developers.</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">Verified legal, RERA, tax and relationship details used when creating projects and property inventory.</p>
-        </div>
-        {canManage && <Button onClick={() => { setEditing(null); setForm(emptyForm); setOpen(true) }}><Plus /> Onboard builder / developer</Button>}
+      <section className="page-line">
+        <h1>Builders & developers</h1>
+        <PageTabs />
+        {canManage && <Button onClick={() => { setEditing(null); setForm(emptyForm); setOpen(true) }}><Plus /> Add builder</Button>}
       </section>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

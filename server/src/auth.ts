@@ -198,7 +198,13 @@ export const requirePermission = (permission: string) =>
   async (req: AuthRequest, res: Response, next: NextFunction) => {
     try {
       if (isSystemRole(req.auth?.membershipRole)) {
-        if (hasSystemPermission(req.auth?.membershipRole, permission)) {
+        const organizationId = req.auth!.organizationId
+        const name = req.auth!.membershipRole!
+        const role = await prisma.role.findUnique({
+          where: { organizationId_name: {organizationId, name} },
+          select: { disabledActions:true }
+        })
+        if (hasSystemPermission(name, permission) && !(Array.isArray(role?.disabledActions) && role.disabledActions.includes(permission))) {
           next()
           return
         }

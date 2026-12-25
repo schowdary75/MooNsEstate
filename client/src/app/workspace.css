@@ -1,0 +1,407 @@
+.workspace-nav {
+  display: grid;
+  gap: 5px;
+}
+.workspace-nav a,
+.workspace-tabs a {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  text-decoration: none;
+  border-radius: 8px;
+  color: #525763;
+  white-space: nowrap;
+  transition:
+    background 0.16s,
+    color 0.16s,
+    box-shadow 0.16s;
+}
+.workspace-nav a {
+  height: 40px;
+  padding: 0 12px;
+}
+.workspace-nav a svg {
+  transition: transform 0.18s;
+  flex-shrink: 0;
+}
+.workspace-nav a:hover svg {
+  transform: translateY(-1px) scale(1.08);
+}
+.workspace-nav a:hover,
+.workspace-tabs a:hover {
+  background: #ebedf1;
+  color: #101116;
+}
+.workspace-nav a[aria-current] {
+  background: #000;
+  color: white;
+  box-shadow: 0 2px 4px #18203c15;
+}
+.workspace-tabs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  overflow: auto;
+  margin-bottom: 10px;
+  background: #eff0f3;
+  border: 1px solid #e5e7eb;
+  padding: 3px;
+  border-radius: 11px;
+  scrollbar-width: thin;
+}
+.workspace-tabs a {
+  padding: 7px 13px;
+  font-size: 13px;
+}
+.workspace-tabs a[aria-current] {
+  background: white;
+  color: #16171a;
+  box-shadow: 0 1px 3px #12162120;
+}
+.estate-workspace button:not(:disabled),
+.estate-workspace summary,
+.estate-workspace select {
+  cursor: pointer;
+}
+.estate-workspace button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.estate-workspace :is(button, a, summary, input, select):focus-visible {
+  outline: 2px solid #5068d7;
+  outline-offset: 3px;
+}
+.estate-workspace .estate :is(.primary, .act) {
+  transition:
+    background-color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.16s ease;
+  border-radius: 7px;
+  font-weight: 550;
+}
+.estate-workspace .estate .primary {
+  background: #111216;
+  color: white;
+  border-color: #111216;
+}
+.estate-workspace .estate .primary:hover:not(:disabled) {
+  background: #292c34;
+  box-shadow: 0 3px 7px #1a21341c;
+}
+.estate-workspace .estate .act:hover:not(:disabled) {
+  background: #f2f4f7;
+  box-shadow: 0 2px 4px #27304714;
+}
+.estate-workspace .estate :is(.primary, .act):active:not(:disabled) {
+  transform: scale(0.98);
+}
+.estate-workspace .estate .panel {
+  border-radius: 14px;
+  box-shadow: 0 2px 5px #19233a06;
+  border-color: #e4e6ed;
+}
+.estate-workspace main {
+  max-width: 2000px;
+  margin: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .estate-workspace * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.access-switch {
+  display: inline-flex;
+  vertical-align: middle;
+  border-radius: 20px;
+  width: 38px;
+  height: 22px;
+  background: #d4d6dc;
+  padding: 3px;
+  transition:
+    background 0.18s,
+    box-shadow 0.18s;
+}
+.access-switch span {
+  display: block;
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  background: white;
+  box-shadow: 0 1px 4px #1113;
+  transition: transform 0.2s;
+}
+.access-switch[aria-checked="true"] {
+  background: #151619;
+}
+.access-switch[aria-checked="true"] span {
+  transform: translateX(16px);
+}
+.access-switch:hover {
+  box-shadow: 0 0 0 4px #18191d0d;
+}
+
+.estate-workspace :is(.page-line, .project-line) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-flow: row nowrap;
+  min-width: 0;
+  margin-block: 0 10px;
+  min-height: 36px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 2px;
+}
+.estate-workspace .page-line {
+  justify-content: space-between;
+}
+.estate-workspace .page-line :is(h1, h2) {
+  font-size: 20px;
+  font-weight: 630;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+  margin: 0;
+}
+.estate-workspace .page-line > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+.estate-workspace .page-line :is(button, a) {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.estate-workspace .page-line > div[data-slot="card"] {
+  min-width: 0;
+}
+.estate-workspace .page-line [data-slot="card-content"] {
+  padding: 6px 12px;
+  gap: 14px;
+}
+.estate-workspace .project-line button {
+  flex-shrink: 0;
+}
+.estate-workspace .project-line h1 {
+  flex-shrink: 0;
+  max-width: 44%;
+}
+@media (max-width: 640px) {
+  .estate-workspace :is(.page-line, .project-line) {
+    gap: 5px;
+  }
+  .estate-workspace .project-line h1 {
+    flex-shrink: 1;
+    max-width: none;
+    font-size: 16px;
+  }
+  .estate-workspace .page-line :is(h1, h2) {
+    font-size: 17px;
+  }
+}
+
+.estate-workspace .estate .bar.page-line,
+.estate-workspace .estate .bar.unit-title,
+.estate-workspace .estate .actions.unit-controls,
+.estate-workspace .estate .plan-upload > .bar {
+  flex-flow: row nowrap;
+  overflow-x: auto;
+  margin-bottom: 0;
+}
+.estate-workspace .estate .unit-title h3 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.estate-workspace .estate .plan-upload h3 {
+  white-space: nowrap;
+}
+.estate-workspace .estate .stock-totals {
+  padding: 10px 14px;
+}
+.estate-workspace .estate .unit-controls select {
+  min-width: 100px;
+}
+@media (max-width: 640px) {
+  .estate-workspace .estate .unit-controls select {
+    flex: 1;
+  }
+}
+
+.estate-workspace .plan-upload > .bar > label {
+  flex-shrink: 0;
+}
+.estate-workspace .plan-upload > .bar > .actions {
+  flex-wrap: nowrap;
+}
+@media (max-width: 1279px) {
+  .estate-workspace .estate .plan-upload > .bar small {
+    display: none;
+  }
+}
+
+.estate-workspace .page-line > div {
+  flex-direction: row;
+}
+@media (max-width: 640px) {
+  .estate-workspace .page-line > div {
+    gap: 5px;
+  }
+  .estate-workspace .page-line button:has(.sr-only),
+  .estate-workspace .page-line [data-slot="button"] {
+    padding-inline: 10px;
+  }
+  .estate-workspace .page-line:is(.inbox-line, .period-line) h1 {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+  }
+  .estate-workspace .page-line.inbox-line .relative {
+    width: 110px;
+  }
+  .estate-workspace .estate .levels .floor > b {
+    min-width: 46px;
+    font-size: 12px;
+  }
+  .estate-workspace .estate .levels .row {
+    grid-auto-columns: minmax(61px, 1fr);
+    gap: 4px;
+  }
+  .estate-workspace .estate .floor .unit {
+    width: 61px;
+    min-width: 0;
+    padding-inline: 2px;
+  }
+}
+
+.estate-workspace .period-line label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.estate-workspace .period-line input {
+  margin: 0;
+}
+@media (max-width: 640px) {
+  .estate-workspace .period-line input {
+    width: 130px;
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+}
+@media print {
+  .estate-workspace .page-line .print\:hidden {
+    display: none;
+  }
+}
+
+.estate-workspace .page-line > .workspace-tabs {
+  margin: 0 auto 0 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  scrollbar-width: none;
+}
+.estate-workspace .page-line > .workspace-tabs a {
+  padding: 6px 10px;
+}
+.estate-workspace .project-line .project-tabs {
+  flex: 1;
+  scrollbar-width: none;
+}
+.estate-workspace .project-line .project-tabs button {
+  flex: 1 0 auto;
+}
+.mobile-tabs {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .estate-workspace .page-line > .workspace-tabs {
+    display: none;
+  }
+  .mobile-tabs {
+    display: inline-flex;
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    background: #f1f2f4;
+    border-radius: 7px;
+    flex-shrink: 0;
+  }
+  .mobile-tabs select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+  }
+  .mobile-tabs:focus-within {
+    outline: 2px solid #5068d7;
+  }
+}
+@media (max-width: 1199px) {
+  .estate-workspace .project-line:has(h1) {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+  }
+  .estate-workspace .project-line h1 {
+    max-width: none;
+  }
+  .estate-workspace .project-line > span {
+    display: none;
+  }
+  .estate-workspace .project-line .project-tabs {
+    grid-row: 2;
+    grid-column: 1/-1;
+    width: 100%;
+  }
+}
+
+.estate-workspace .page-line > .workspace-tabs {
+  width: max-content;
+  flex-basis: max-content;
+}
+.estate-workspace .workspace-tabs [hidden] {
+  display: none;
+}
+.extra-tabs {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 6px 8px;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+.extra-tabs select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+}
+.extra-tabs:hover,
+.extra-tabs:focus-within {
+  background: white;
+  border-radius: 7px;
+  box-shadow: 0 1px 4px #0002;
+}
+.estate-workspace .project-line .project-tabs button {
+  padding-inline: 6px;
+  font-size: 13px;
+}
+@media (max-width: 1350px) {
+  .estate-workspace .page-line > .workspace-tabs a {
+    padding-inline: 7px;
+  }
+}

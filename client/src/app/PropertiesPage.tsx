@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { PropertyLeafletMap } from "./PropertyLeafletMap"
@@ -1572,17 +1573,12 @@ export function PropertiesPage() {
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">Property Inventory & Media Catalog</h1>
-          <p className="text-sm text-muted-foreground">
-            Multi-location, multi-builder & floor level inventory catalog with HD photo galleries and floor plans.
-          </p>
-        </div>
+      <div className="page-line">
+        <h1>Property inventory</h1>
+        <PageTabs />
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => refetch()} className="gap-2">
-            <RefreshCw className="size-4" /> Refresh
-          </Button>
+            <RefreshCw className="size-4" /><span className="max-sm:sr-only">Refresh</span></Button>
           <Button onClick={() => handleOpenBuilder()} className="gap-2 bg-black text-white hover:bg-black/90">
             <Plus className="size-4" /> Add Property
           </Button>

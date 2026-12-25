@@ -5,6 +5,7 @@ import { useAuth } from "./auth"
 
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Boxes, LayoutGrid, Armchair } from "lucide-react"
+const UnitExplorer = lazy(() => import("./UnitExplorer"))
 const PlanImport = lazy(() => import("./PlanImport"))
 const PropertyViewer = lazy(() => import("./PropertyViewer"))
 const states = ["Available", "Hold", "Reserved", "Booked", "Sold", "Blocked"]
@@ -12,8 +13,25 @@ type Row = Record<string, any>
 export function Stock({ structures, project, deals, canManage }: any) {
   const [compare, comparing] = useState(false)
   const [marked, mark] = useState<string[]>([])
-  const [view, setView] = useState("Grid")
-  const [params] = useSearchParams()
+  const [backTo, setView] = useState("Grid")
+  const [params, updateParams] = useSearchParams()
+  const openUnit = params.get("unit")
+  const view = openUnit ? "Unit" : backTo
+  function switchView(next: string, id = selected?.id) {
+    const p = new URLSearchParams(params)
+    if (next === "Unit") {
+      if (id) {
+        p.set("unit", id)
+        updateParams(p)
+      }
+      return
+    }
+    setView(next)
+    if (openUnit) {
+      p.delete("unit")
+      updateParams(p, { replace: true })
+    }
+  }
   const [leadId, choose] = useState(params.get("lead") || "")
   const [block, select] = useState(""),
     [unitId, pick] = useState(""),
@@ -38,9 +56,33 @@ export function Stock({ structures, project, deals, canManage }: any) {
       })),
     ),
   )
+  const buyerSelect = (
+    <select
+      aria-label="Buyer lead"
+      value={leadId}
+      onChange={(e) => {
+        choose(e.target.value)
+        only(!!e.target.value)
+        set("")
+      }}
+    >
+      <option value="">Choose buyer</option>
+      {data?.leads.map((l: Row) => (
+        <option key={l.id} value={l.id}>
+          {l.leadName} · {l.leadPhoneNumber}
+        </option>
+      ))}
+    </select>
+  )
   const sample = compare && marked.length ? units.filter((u) => marked.includes(u.id)) : units
   const toggle = (id: string) => {
     pick(id)
+    if (!compare) {
+      switchView("Unit", id)
+      requestAnimationFrame(() =>
+        document.getElementById("flat-detail")?.scrollIntoView({ block: "start", behavior: "smooth" }),
+      )
+    }
     if (compare) mark((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }
   const available = sample.filter((u) => u.status === "Available")
@@ -57,9 +99,10 @@ export function Stock({ structures, project, deals, canManage }: any) {
             (["Apartment", "Residential"].includes(q.type) &&
               /bhk|tower|block/i.test(u.unitType + " " + u.kind))))),
   )
-  const selected =
-    filtered.find((u) => u.id === unitId) ||
-    filtered.slice().sort((a, b) => Number(!!b.footprint) - Number(!!a.footprint) || b.level - a.level)[0]
+  const selected = openUnit
+    ? units.find((u) => u.id === openUnit)
+    : filtered.find((u) => u.id === unitId) ||
+      filtered.slice().sort((a, b) => Number(!!b.footprint) - Number(!!a.footprint) || b.level - a.level)[0]
   const deal =
     deals.find(
       (d: Row) => d.unitId === selected?.id && ["Booked", "Reserved", "AgreementExecuted"].includes(d.status),
@@ -96,203 +139,231 @@ export function Stock({ structures, project, deals, canManage }: any) {
     .join(",")
   return (
     <div className="estate stack">
-      {importer}
-      <div className="panel bar">
-        <div className="actions">
-          <div
-            style={{
-              width: 74,
-              height: 74,
-              background: "conic-gradient(" + gradient + ",#d3d8e4 0)",
-              padding: 10,
-              borderRadius: "50%",
-            }}
-          >
-            <div
-              style={{
-                height: "100%",
-                background: "white",
-                borderRadius: "50%",
-                display: "grid",
-                placeItems: "center",
-              }}
-            >
-              <b>{sample.length}</b>
+      {view !== "Unit" && (
+        <>
+          {" "}
+          {importer}
+          <div className="panel bar stock-totals">
+            <div className="actions">
+              <div
+                style={{
+                  width: 52,
+                  height: 52,
+                  background: "conic-gradient(" + gradient + ",#d3d8e4 0)",
+                  padding: 7,
+                  borderRadius: "50%",
+                }}
+              >
+                <div
+                  style={{
+                    height: "100%",
+                    background: "white",
+                    borderRadius: "50%",
+                    display: "grid",
+                    placeItems: "center",
+                  }}
+                >
+                  <b>{sample.length}</b>
+                </div>
+              </div>
+              <div>
+                <h3>
+                  {compare && marked.length ? marked.length + " selected" : available.length + " for sale"}
+                </h3>
+                <small>
+                  {project.name} · {structures.length} {structures.length === 1 ? "structure" : "structures"}
+                </small>
+              </div>
+            </div>
+            <div className="actions">
+              {states.map((s) => (
+                <button
+                  key={s}
+                  className={"stat " + (filter === s ? "active" : "")}
+                  style={tone(s)}
+                  onClick={() => {
+                    set(filter === s ? "" : s)
+                    only(false)
+                  }}
+                >
+                  {s} · {sample.filter((u) => u.status === s).length}
+                </button>
+              ))}
             </div>
           </div>
-          <div>
-            <h3>{compare && marked.length ? marked.length + " selected" : available.length + " for sale"}</h3>
-            <small>
-              {project.name} · {structures.length} {structures.length === 1 ? "structure" : "structures"}
-            </small>
-          </div>
-        </div>
-        <div className="actions">
-          {states.map((s) => (
+          <div className="actions">
+            <input
+              type="search"
+              value={query}
+              placeholder="Unit, type or facing"
+              onChange={(e) => search(e.target.value)}
+            />
+            <select value={block} onChange={(e) => select(e.target.value)}>
+              <option value="">All blocks</option>
+              {options(structures.map((s: Row) => s.name))}
+            </select>
+            {buyerSelect}
             <button
-              key={s}
-              className={"stat " + (filter === s ? "active" : "")}
-              style={tone(s)}
+              className={compare ? "primary" : "act"}
+              aria-pressed={compare}
               onClick={() => {
-                set(filter === s ? "" : s)
-                only(false)
+                comparing(!compare)
+                mark([])
               }}
             >
-              {s} · {sample.filter((u) => u.status === s).length}
+              {compare ? "Finish selection" : "Select multiple"}
             </button>
-          ))}
-        </div>
-      </div>
-      <div className="actions">
-        <input
-          type="search"
-          value={query}
-          placeholder="Unit, type or facing"
-          onChange={(e) => search(e.target.value)}
-        />
-        <select value={block} onChange={(e) => select(e.target.value)}>
-          <option value="">All blocks</option>
-          {options(structures.map((s: Row) => s.name))}
-        </select>
-        <select
-          aria-label="Buyer lead"
-          value={leadId}
-          onChange={(e) => {
-            choose(e.target.value)
-            only(!!e.target.value)
-            set("")
-          }}
-        >
-          <option value="">Choose buyer</option>
-          {data?.leads.map((l: Row) => (
-            <option key={l.id} value={l.id}>
-              {l.leadName} · {l.leadPhoneNumber}
-            </option>
-          ))}
-        </select>
-        <button
-          className={compare ? "primary" : "act"}
-          aria-pressed={compare}
-          onClick={() => {
-            comparing(!compare)
-            mark([])
-          }}
-        >
-          {compare ? "Finish selection" : "Select multiple"}
-        </button>
-        {leadId && (
-          <button
-            className={match ? "primary" : "act"}
-            onClick={() => {
-              only(!match)
-              set("")
-            }}
-          >
-            Match {q.type || "available"} {q.budget ? "≤ " + cost(q.budget) : ""}
-          </button>
-        )}
-      </div>
-      {compare && marked.length > 0 && (
-        <div className="panel stack">
-          <div className="bar">
-            <h4>
-              {available.length} available ·{" "}
-              {cost(available.reduce((total, u) => total + Number(u.listingPrice || 0), 0))} listed
-            </h4>
-            <button className="accent" onClick={() => mark([])}>
-              Deselect all
-            </button>
-          </div>
-          <div className="actions">
-            {sample.map((u) => (
+            {leadId && (
               <button
-                key={u.id}
-                className="tag"
-                style={tone(u.status)}
-                onClick={() => mark((prev) => prev.filter((id) => id !== u.id))}
+                className={match ? "primary" : "act"}
+                onClick={() => {
+                  only(!match)
+                  set("")
+                }}
               >
-                {u.block} #{u.unitNumber} ×
+                Match {q.type || "available"} {q.budget ? "≤ " + cost(q.budget) : ""}
               </button>
-            ))}
+            )}
           </div>
-        </div>
+          {compare && marked.length > 0 && (
+            <div className="panel stack">
+              <div className="bar">
+                <h4>
+                  {available.length} available ·{" "}
+                  {cost(available.reduce((total, u) => total + Number(u.listingPrice || 0), 0))} listed
+                </h4>
+                <button className="accent" onClick={() => mark([])}>
+                  Deselect all
+                </button>
+              </div>
+              <div className="actions">
+                {sample.map((u) => (
+                  <button
+                    key={u.id}
+                    className="tag"
+                    style={tone(u.status)}
+                    onClick={() => mark((prev) => prev.filter((id) => id !== u.id))}
+                  >
+                    {u.block} #{u.unitNumber} ×
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
-      <div className="split">
+      <div className="split" id="flat-detail" style={{ scrollMarginTop: 76 }}>
         <section className="stack">
-          <div className="bar">
-            <SegmentedControl
-              aria-label="Inventory view"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "Grid", label: "Grid", icon: <LayoutGrid size={16} /> },
-                { value: "Site", label: "3D site", icon: <Boxes size={16} /> },
-                { value: "Unit", label: "3D unit", icon: <Armchair size={16} /> },
-              ]}
-            />
-            {view !== "Grid" && <small>Drag to orbit · pinch to zoom</small>}
-          </div>
-          {selected && view !== "Grid" && (
+          {view !== "Unit" && (
+            <div className="bar">
+              <SegmentedControl
+                aria-label="Inventory view"
+                value={view}
+                onChange={switchView}
+                options={[
+                  { value: "Grid", label: "Grid", icon: <LayoutGrid size={16} /> },
+                  { value: "Site", label: "3D site", icon: <Boxes size={16} /> },
+                  { value: "Unit", label: "3D unit", icon: <Armchair size={16} /> },
+                ]}
+              />
+              {view !== "Grid" && <small>Drag to orbit · pinch to zoom</small>}
+            </div>
+          )}
+          {view === "Unit" && !selected && (
+            <button className="act" onClick={() => switchView("Grid")}>
+              Unit unavailable · Back to inventory
+            </button>
+          )}
+          {view === "Unit" && selected && (
+            <Suspense fallback={<p>Opening flat…</p>}>
+              <UnitExplorer
+                key={selected.id}
+                unit={selected as any}
+                manage={canManage}
+                back={() => switchView(backTo)}
+              />
+            </Suspense>
+          )}
+          {selected && view === "Site" && (
             <Suspense fallback={<div className="panel">Preparing model…</div>}>
               <PropertyViewer
                 units={units.filter((u) => !block || u.block === block)}
                 visible={filtered.map((u) => u.id)}
                 selected={selected}
-                interior={view === "Unit"}
+                interior={false}
                 pick={toggle}
               />
             </Suspense>
           )}
-          {!filtered.length && <p className="panel">No units match these filters.</p>}
-          {structures.map((s: Row) => {
-            const list = filtered
-              .filter((u) => u.structureId === s.id)
-              .sort(
-                (a, b) =>
-                  b.level - a.level || a.unitNumber.localeCompare(b.unitNumber, "en", { numeric: true }),
-              )
-            if (!list.length) return null
-            return (
-              <div key={s.id} className="panel stack">
-                <div className="bar">
-                  <h3>{s.name}</h3>
-                  <small>
-                    {s.kind} · {list.length} units
-                  </small>
-                </div>
-                <div className="levels">
-                  {[...new Set(list.map((u) => u.floor))].map((f) => (
-                    <div key={f} className="floor">
-                      <b>{f}</b>
-                      <div className="row">
-                        {list
-                          .filter((u) => u.floor === f)
-                          .map((u) => (
-                            <button
-                              title={u.unitType + " · " + cost(Number(u.listingPrice))}
-                              key={u.id}
-                              onClick={() => toggle(u.id)}
-                              aria-pressed={compare ? marked.includes(u.id) : selected === u}
-                              className={
-                                "unit " + ((compare ? marked.includes(u.id) : u === selected) ? "active" : "")
-                              }
-                              style={tone(u.status)}
-                            >
-                              <b>#{u.unitNumber}</b>
-                              <span>{u.carpetArea ? u.carpetArea + " ft²" : u.unitType}</span>
-                              <span>{u.status}</span>
-                            </button>
-                          ))}
+          {!filtered.length && (
+            <p className="panel">
+              No units match these filters.{" "}
+              <button
+                className="act"
+                onClick={() => {
+                  set("")
+                  only(false)
+                  search("")
+                  select("")
+                  setView("Grid")
+                }}
+              >
+                Reset filters
+              </button>
+            </p>
+          )}
+          {view === "Grid" &&
+            structures.map((s: Row) => {
+              const list = filtered
+                .filter((u) => u.structureId === s.id)
+                .sort(
+                  (a, b) =>
+                    b.level - a.level || a.unitNumber.localeCompare(b.unitNumber, "en", { numeric: true }),
+                )
+              if (!list.length) return null
+              return (
+                <div key={s.id} className="panel stack">
+                  <div className="bar">
+                    <h3>{s.name}</h3>
+                    <small>
+                      {s.kind} · {list.length} units
+                    </small>
+                  </div>
+                  <div className="levels">
+                    {[...new Set(list.map((u) => u.floor))].map((f) => (
+                      <div key={f} className="floor">
+                        <b>{f}</b>
+                        <div className="row">
+                          {list
+                            .filter((u) => u.floor === f)
+                            .map((u) => (
+                              <button
+                                title={u.unitType + " · " + cost(Number(u.listingPrice))}
+                                key={u.id}
+                                onClick={() => toggle(u.id)}
+                                aria-pressed={compare ? marked.includes(u.id) : selected === u}
+                                className={
+                                  "unit " +
+                                  ((compare ? marked.includes(u.id) : u === selected) ? "active" : "")
+                                }
+                                style={tone(u.status)}
+                              >
+                                <b>#{u.unitNumber}</b>
+                                <span>{u.carpetArea ? u.carpetArea + " ft²" : u.unitType}</span>
+                                <span>{u.status}</span>
+                              </button>
+                            ))}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )
-          })}
+              )
+            })}
         </section>
         {selected && (
           <aside className="panel stack enter rail" key={selected.id + leadId + selected.updatedDate}>
+            {openUnit && buyerSelect}
             <div className="bar">
               <h3>
                 {selected.block} · #{selected.unitNumber}
@@ -329,7 +400,7 @@ export function Stock({ structures, project, deals, canManage }: any) {
               <button
                 className="act"
                 onClick={() => {
-                  setView(view === "Unit" ? "Site" : "Unit")
+                  switchView(view === "Unit" ? "Site" : "Unit")
                   document.querySelector(".split")?.scrollIntoView({ block: "center" })
                 }}
               >

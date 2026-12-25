@@ -501,6 +501,23 @@ describe("operational inventory and agreement reporting", () => {
       expect(after.body.data.structures[0].levels[0].units[0]).toMatchObject({id:unit.id,footprint:planRow.footprint,status:unit.status})
 
       const auth = "Bearer " + token
+      const room = { name: "Living", polygon: planRow.footprint, openings: [{ edge: 0, at: 0.5, kind: "door", source: "label" }] }
+      const saveRoom = (r: unknown) => request(app).patch("/api/v1/units/" + unit.id)
+        .set("Authorization", auth).send({ interior: { rooms: [r] } })
+      expect((await saveRoom({ ...room, openings: [{ ...room.openings[0], edge: 4 }] })).status).toBe(400)
+      expect((await saveRoom(room)).status).toBe(204)
+      const saved = await request(app).get("/api/v1/projects/" + projectId + "/inventory").set("Authorization", auth)
+      expect(saved.body.data.structures[0].levels[0].units[0]).toMatchObject({ id: unit.id, status: unit.status, interior: { rooms: [room] } })
+      const rolesUrl = "/api/v1/roles"
+      const readAgent = async () => (await request(app).get(rolesUrl).set("Authorization", auth)).body.data.find((r: {name:string}) => r.name === "agent")
+      const agentRole = await readAgent()
+      const toggle = (key: string, enabled: boolean) => request(app).patch(rolesUrl + "/" + agentRole.id + "/actions")
+        .set("Authorization", auth).send({ key, enabled })
+      expect((await toggle("members.manage", true)).status).toBe(403)
+      expect((await toggle("leads.write", false)).status).toBe(200)
+      expect((await readAgent()).permissions).not.toContain("leads.write")
+      expect((await toggle("leads.write", true)).status).toBe(200)
+      expect((await readAgent()).permissions).toContain("leads.write")
       const channel = await request(app)
         .post("/api/v1/channels")
         .set("Authorization", auth)

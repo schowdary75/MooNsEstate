@@ -134,7 +134,7 @@ export function EstatePage() {
   const projectOf = (id: string) => data.projects.find((p: Row) => p.id === id)?.name
   return (
     <div className="estate stack">
-      <header className="bar">
+      <header className="bar page-line">
         <div>
           <small>{data.org.name}</small>
           <h2>Estate operations</h2>

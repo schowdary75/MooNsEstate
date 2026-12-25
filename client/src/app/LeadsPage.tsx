@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -232,13 +233,9 @@ function LeadsIntelligence({ desk }: { desk: () => void }) {
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">Leads Intelligence</h1>
-          <p className="text-sm text-muted-foreground">
-            Search, review, AI-triage, and manage your real estate pipeline from one focused workspace.
-          </p>
-        </div>
+      <div className="page-line">
+        <h1>Leads Intelligence</h1>
+        <PageTabs />
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={desk}>Lead desk</Button>
           <Button variant="outline" onClick={() => refetch()} className="gap-2">

@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { BanknoteArrowDown, CircleDollarSign, FileCheck2, Handshake, Plus, RotateCcw } from "lucide-react"
@@ -197,12 +198,9 @@ export function SalesDeskPage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-5 border-b border-black/10 pb-6 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted-foreground">Transactional sales desk</p>
-          <h1 className="mt-2 font-display text-4xl sm:text-6xl">Reservation to agreement.</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">Every deal is tied to one real inventory unit, with auditable pricing, agreement recognition, collections and reversals.</p>
-        </div>
+      <section className="page-line">
+        <h1>Sales desk</h1>
+        <PageTabs />
         <Button onClick={() => setDialogOpen(true)}><Plus /> New deal</Button>
       </section>
 

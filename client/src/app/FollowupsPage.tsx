@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -320,21 +321,16 @@ export function FollowupsPage() {
   return (
     <div className="space-y-6">
       {/* Header Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Lead Follow-Ups</h1>
-          <p className="text-sm text-muted-foreground">
-            Schedule, track, and close real estate lead communications with reminders and guided scripts.
-          </p>
-        </div>
+      <div className="page-line">
+        <h1>Lead Follow-Ups</h1>
+        <PageTabs />
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => refetch()} className="gap-2">
-            <RefreshCw className="size-4" />
-            Refresh
+            <RefreshCw className="size-4" /><span className="max-sm:sr-only">Refresh</span>
           </Button>
           <Button onClick={() => setScheduleOpen(true)} className="gap-2 bg-black text-white hover:bg-black/90">
             <Plus className="size-4" />
-            Schedule Follow-Up
+            Schedule<span className="max-sm:sr-only"> Follow-Up</span>
           </Button>
         </div>
       </div>

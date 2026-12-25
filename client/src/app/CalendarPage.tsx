@@ -1,3 +1,4 @@
+import { PageTabs } from "./PageTabs"
 import { useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
@@ -51,14 +52,11 @@ export function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 border-b border-black/15 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Activity planning</p>
-          <h2 className="mt-1 font-display text-4xl tracking-tight sm:text-5xl">Calendar</h2>
-          <p className="mt-2 text-sm text-muted-foreground">Tasks, meetings, and calls organized in one monthly schedule.</p>
-        </div>
+      <div className="page-line">
+        <h2>Calendar</h2>
+        <PageTabs />
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => query.refetch()}><RefreshCw /> Refresh</Button>
+          <Button variant="outline" onClick={() => query.refetch()}><RefreshCw /><span className="max-sm:sr-only">Refresh</span></Button>
           <Button variant="outline" onClick={() => setMonth(startOfMonth(new Date()))}>Today</Button>
           <Button variant="outline" size="icon" aria-label="Previous month" onClick={() => setMonth((value) => subMonths(value, 1))}><ChevronLeft /></Button>
           <Button variant="outline" size="icon" aria-label="Next month" onClick={() => setMonth((value) => addMonths(value, 1))}><ChevronRight /></Button>

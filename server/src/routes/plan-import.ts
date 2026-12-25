@@ -10,6 +10,46 @@ const name = z
   .min(1)
   .max(96)
   .regex(/^[^\u0000-\u001f]+$/)
+export const interiorSchema = z
+  .object({
+    rooms: z
+      .array(
+        z
+          .object({
+            name: z.string().trim().min(1).max(64),
+            polygon: z
+              .array(z.tuple([coord, coord]))
+              .min(3)
+              .max(96)
+              .refine(
+                (p) =>
+                  Math.abs(
+                    p.reduce((a, [x, y], i) => {
+                      const q = p[(i + 1) % p.length]!
+                      return a + x * q[1] - y * q[0]
+                    }, 0),
+                  ) > 0.01,
+              ),
+            openings: z
+              .array(
+                z
+                  .object({
+                    edge: z.number().int().min(0).max(95),
+                    at: z.number().min(0).max(1),
+                    kind: z.enum(["door", "window"]),
+                    source: z.enum(["label", "suggested", "edited"]),
+                  })
+                  .strict(),
+              )
+              .max(32),
+          })
+          .strict()
+          .refine((r) => r.openings.every((o) => o.edge < r.polygon.length)),
+      )
+      .min(1)
+      .max(48),
+  })
+  .strict()
 const schema = z
   .object({
     units: z
@@ -20,6 +60,7 @@ const schema = z
             level: z.number().int().min(-30).max(300),
             unitNumber: name,
             id: z.string().min(1).max(191).nullable(),
+            interior: interiorSchema.optional(),
             footprint: z
               .array(z.tuple([coord, coord]))
               .min(3)
@@ -92,7 +133,10 @@ export async function importPlan(req: AuthRequest, res: Response) {
             : null
           if ((floor?.levelNumber ?? 0) !== u.level) throw conflict()
           firstId ||= existing.id
-          await tx.inventoryUnit.update({ where: { id: existing.id }, data: { footprint: u.footprint } })
+          await tx.inventoryUnit.update({
+            where: { id: existing.id },
+            data: { footprint: u.footprint, interior: u.interior },
+          })
         } else {
           if (u.id !== null) throw conflict()
           const k = structureId + ":" + u.level
@@ -114,6 +158,7 @@ export async function importPlan(req: AuthRequest, res: Response) {
               levelId,
               unitNumber: u.unitNumber,
               footprint: u.footprint,
+              interior: u.interior,
               status: "Blocked",
             },
           })

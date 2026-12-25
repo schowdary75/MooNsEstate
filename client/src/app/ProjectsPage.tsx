@@ -1,3 +1,6 @@
+import { PageTabs } from "./PageTabs"
+import {useSearchParams} from "react-router"
+import {useData} from "./desk"
 import {Stock,ProjectRecords} from "./Stock"
 import { useMemo, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
@@ -134,8 +137,12 @@ const statusTone: Record<string, string> = {
 export function ProjectsPage() {
   const queryClient = useQueryClient()
   const { user } = useAuth()
-  const canManage = ["platform_owner", "organization_owner", "organization_admin", "sales_manager"].includes(user?.role || "")
-  const [selectedProjectId, setSelectedProjectId] = useState("")
+  const {data:actions}=useData<string[]>("my-actions")
+ const canManage=actions?.includes("inventory.manage")||false
+ const [params,update]=useSearchParams()
+ const [totals,showTotals]=useState(false)
+ const selectedProjectId=params.get("project")||""
+ const setSelectedProjectId=(id:string)=>{const p=new URLSearchParams(params);if(id)p.set("project",id);else p.delete("project");p.delete("section");p.delete("unit");showTotals(false);update(p)}
   const [search, setSearch] = useState("")
   const [createOpen, setCreateOpen] = useState(false)
   const [generatorOpen, setGeneratorOpen] = useState(false)
@@ -275,26 +282,18 @@ export function ProjectsPage() {
       ["Sold value", money(overview.data?.totals.soldValue)],
     ]
     return (
-      <div className="space-y-6">
-        <section className="flex flex-col gap-5 border-b border-black/10 pb-6 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <Button variant="ghost" className="-ml-3 mb-3" onClick={() => setSelectedProjectId("")}><ArrowLeft /> All projects</Button>
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{selectedProject.builder || "Independent project"} · {selectedProject.reraId || "RERA not recorded"}</p>
-            <h1 className="mt-1 text-3xl font-semibold">{selectedProject.name}</h1>
-            <p className="mt-2 text-sm text-muted-foreground">{selectedProject.location || selectedProject.address || "Location not recorded"}</p>
-          </div>
-          {canManage && <Button onClick={() => { setPreview(null); setGeneratorOpen(true) }}><Sparkles /> Generate inventory</Button>}
-        </section>
-
-        <details><summary className="cursor-pointer text-sm font-semibold">Project totals and values</summary><section className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
-          {metrics.map(([label, value]) => <Card key={String(label)}><CardContent className="px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</p><p className="mt-1 text-base font-semibold">{value}</p></CardContent></Card>)}
-        </section></details>
-
-        <Tabs defaultValue="inventory" className="space-y-5">
-          <TabsList className="h-auto w-full justify-start overflow-x-auto bg-zinc-100 p-1">
+      <div className="space-y-2">
+        <Tabs value={params.get("section")||"inventory"} onValueChange={v=>{const p=new URLSearchParams(params);p.set("section",v);p.delete("unit");update(p)}} className="gap-2">
+        <header className="project-line">
+        {!params.has("unit")&&<>
+          <Button variant="ghost" size="sm" aria-label="All projects" onClick={() => setSelectedProjectId("")}><ArrowLeft /><span className="hidden min-[1600px]:inline">All projects</span></Button>
+          <h1 className="truncate font-semibold text-lg" title={selectedProject.name}>{selectedProject.name}</h1>
+          <span className="hidden min-[1650px]:block truncate text-sm text-muted-foreground">{selectedProject.location || selectedProject.address}</span>
+        </>}
+          <TabsList className="project-tabs h-auto min-w-0 justify-start overflow-x-auto bg-zinc-100 p-1">
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="inventory">Availability</TabsTrigger>
-            <TabsTrigger value="floors">Floor register</TabsTrigger>
+            <TabsTrigger value="floors">Floors</TabsTrigger>
             <TabsTrigger value="pricing">Pricing</TabsTrigger>
             <TabsTrigger value="media">Media</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
@@ -302,6 +301,16 @@ export function ProjectsPage() {
             <TabsTrigger value="collections">Collections</TabsTrigger>
             <TabsTrigger value="audit">Audit</TabsTrigger>
           </TabsList>
+        {!params.has("unit")&&<>
+          <Button size="sm" variant="outline" aria-expanded={totals} onClick={()=>showTotals(!totals)} className="ml-auto">Totals {totals?"−":"+"}</Button>
+          {canManage && <Button size="sm" aria-label="Generate inventory" onClick={() => {setPreview(null);setGeneratorOpen(true)}}><Sparkles /><span className="hidden min-[1450px]:inline">Generate inventory</span></Button>}
+        </>}</header>
+        {!params.has("unit")&&totals&&<div><p className="text-sm mb-2">{selectedProject.builder || "Independent project"} · {selectedProject.reraId || "RERA not recorded"} · {selectedProject.location || selectedProject.address}</p><section className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+          {metrics.map(([label, value]) => <Card key={String(label)}><CardContent className="px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</p><p className="mt-1 text-base font-semibold">{value}</p></CardContent></Card>)}
+        </section></div>}
+
+
+
           <TabsContent value="overview">
             <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">
               <Card><CardHeader><CardTitle>Project brief</CardTitle></CardHeader><CardContent className="space-y-3 text-sm"><p>{selectedProject.description || "Add a project description, amenities and positioning statement for the sales team."}</p><p><strong>Builder:</strong> {selectedProject.builder || "—"}</p><p><strong>Location:</strong> {selectedProject.location || "—"}</p><p><strong>RERA:</strong> {selectedProject.reraId || "—"}</p></CardContent></Card>
@@ -375,9 +384,10 @@ export function ProjectsPage() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-col gap-5 border-b border-black/10 pb-6 lg:flex-row lg:items-end lg:justify-between">
-        <div><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted-foreground">Inventory portfolio</p><h1 className="mt-2 font-display text-4xl sm:text-6xl">Projects and live availability.</h1><p className="mt-3 text-sm text-muted-foreground">Operational inventory organized by project, structure, floor and unit.</p></div>
-        {canManage && <Button onClick={() => setCreateOpen(true)}><Plus /> New project</Button>}
+      <section className="page-line">
+        <h1>Projects and availability</h1>
+        <PageTabs />
+        {actions?.includes("properties.write") && <Button onClick={() => setCreateOpen(true)}><Plus /> New project</Button>}
       </section>
       <div className="relative max-w-lg"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search project, builder, location or RERA…" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
       {projects.isPending ? <div className="grid gap-4 lg:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-60" />)}</div> : (
