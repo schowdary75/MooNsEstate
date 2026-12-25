@@ -113,16 +113,8 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-8">
-      <section className="grid gap-6 border-b border-black/15 pb-8 lg:grid-cols-[1fr_auto] lg:items-end">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted-foreground">Portfolio intelligence</p>
-          <h2 className="mt-2 max-w-4xl font-display text-5xl leading-[1.02] tracking-tight sm:text-6xl">
-            The whole business, in one clear view.
-          </h2>
-          <p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Live pipeline, acquisition, inventory, and revenue signals calculated from your CRM records.
-          </p>
-        </div>
+      <section className="page-line">
+        <h2>Portfolio overview</h2>
         <div className="flex flex-col items-start gap-3 lg:items-end">
           <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
             {new Intl.DateTimeFormat("en-IN", { dateStyle: "full" }).format(new Date())}

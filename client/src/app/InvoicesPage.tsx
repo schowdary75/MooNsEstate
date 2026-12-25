@@ -332,13 +332,8 @@ export function InvoicesPage() {
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">Real Estate Billing & Invoices</h1>
-          <p className="text-sm text-muted-foreground">
-            RERA & GST compliant billing statements, brokerage commission receipts, and official customer letterheads.
-          </p>
-        </div>
+      <div className="page-line">
+        <h1>Billing & invoices</h1>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => refetch()} className="gap-2">
             <RefreshCw className="size-4" /> Refresh

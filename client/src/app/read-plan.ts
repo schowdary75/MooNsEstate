@@ -1,5 +1,6 @@
 import { header, identify, regions, simplify, type Label, type Point, type Sheet } from "./plan"
 
+import {addRooms,planOpenings} from "./interiors"
 const base = location.origin + "/plan-assets"
 async function scan(canvas: HTMLCanvasElement) {
   const { createWorker } = await import("tesseract.js")
@@ -64,15 +65,13 @@ async function raster(name: string, ctx: CanvasRenderingContext2D, labels: Label
   const { width: w, height: h } = ctx.canvas
   const scale = 100 / Math.max(w, h)
   const shapes = regions(ctx.getImageData(0, 0, w, h).data, w, h)
-  const detect = (items: Label[]) =>
-    identify(
-      name,
-      items.map((l) => ({ ...l, x: l.x * scale, y: l.y * scale })),
-      shapes,
-    )
-  let sheet = detect(labels)
-  if (!sheet.rows.length && shapes.length) sheet = detect(await scan(ctx.canvas))
-  sheet.image = ctx.canvas.toDataURL("image/jpeg", 0.88)
+  const detect=(items:Label[])=>{
+ const texts=items.map(l=>({...l,x:l.x*scale,y:l.y*scale}))
+ return addRooms(identify(name,texts,shapes),shapes,texts)
+ }
+ let sheet=detect(labels)
+ if(!sheet.rows.length&&!sheet.rooms?.length&&shapes.length)sheet=detect(await scan(ctx.canvas))
+ sheet.image = ctx.canvas.toDataURL("image/jpeg", 0.88)
   return sheet
 }
 async function pdf(file: File) {
@@ -180,7 +179,7 @@ async function cad(file: File) {
   if (!s.rows.length)
     s.rows = identify(file.name, texts, regions(ctx.getImageData(0, 0, 1600, 1600).data, 1600, 1600)).rows
   for (const l of texts) ctx.fillText(l.text, l.x, l.y)
-  return [{ ...s, image: ctx.canvas.toDataURL() }]
+  return [{ ...addRooms(s,polygons.length?polygons:regions(ctx.getImageData(0,0,1600,1600).data,1600,1600),texts), image: ctx.canvas.toDataURL() }]
 }
 export async function readPlan(file: File): Promise<Sheet[]> {
   if (file.size > 60000000) throw Error("Use plans smaller than 60 MB.")
@@ -271,6 +270,7 @@ async function ifc(file: File) {
     if (!all.length) throw Error("This IFC needs represented IfcSpace volumes for units.")
     const norm = scaleToSheet(all.flatMap((s) => s.rows.flatMap((r) => r.footprint)))
     for (const sheet of all) for (const row of sheet.rows) row.footprint = simplify(row.footprint.map(norm))
+    for(const sheet of all)sheet.rooms=planOpenings(sheet.rows.map(row=>({name:row.unitNumber,polygon:row.footprint,openings:[]})))
     return all
   } finally {
     api.CloseModel(id)

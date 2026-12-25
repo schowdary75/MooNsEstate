@@ -1,6 +1,7 @@
+import type {Interior,Room} from "./interiors"
 export type Point = [number, number]
-export type Outline = { block: string; level: number; unitNumber: string; footprint: Point[] }
-export type Sheet = { name: string; image?: string; rows: Outline[]; block: string; level: number }
+export type Outline = {interior?:Interior; block: string; level: number; unitNumber: string; footprint: Point[] }
+export type Sheet = {flatLabels?:string[];rooms?:Room[]; name: string; image?: string; rows: Outline[]; block: string; level: number }
 export type Label = { text: string; x: number; y: number }
 export function contains(p: Point[], x: number, y: number) {
   let inside = false
@@ -39,7 +40,7 @@ export function identify(name: string, labels: Label[], polys: Point[][]): Sheet
   const multi = new Set(markers.map((m) => m.block)).size > 1
   if (multi) defaults.block = ""
   const rows: Outline[] = []
-  const numbers = labels.map((l) => ({ ...l, text: labelNumber(l.text) })).filter((l) => l.text)
+  const numbers = labels.filter(l=>!/^([dw]|door|window)\s*[-.]?\d*$/i.test(l.text.trim())).map((l) => ({ ...l, text: labelNumber(l.text) })).filter((l) => l.text)
   for (const footprint of polys) {
     const matches = numbers.filter((l) => contains(footprint, l.x, l.y))
     if (matches.length !== 1) continue

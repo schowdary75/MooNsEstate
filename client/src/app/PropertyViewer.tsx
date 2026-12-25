@@ -3,6 +3,7 @@ import * as T from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { Minus, Plus, RotateCcw, Maximize, Layers3 } from "lucide-react"
+import {buildRooms} from "./interior-model"
 import { architecture, lots } from "./architecture"
 import { buildFromPlan, buildProperty, type Unit3D } from "./property-model"
 
@@ -24,15 +25,17 @@ type Props = {
   visible: string[]
   interior: boolean
   pick: (id: string) => void
+  chosen?:number; onRoom?:(index:number)=>void; furnished?:boolean; tall?:boolean
 }
-export default function PropertyViewer({ units, selected, visible, interior, pick }: Props) {
+export default function PropertyViewer({ units, selected, visible, interior, pick,chosen=-1,onRoom,furnished=true,tall=false }: Props) {
   const wrap = useRef<HTMLDivElement>(null),
     host = useRef<HTMLDivElement>(null)
   const [cut, setCut] = useState(false),
     [issue, fail] = useState(""),
     [hover, hint] = useState("")
   const actions = useRef<(command: string) => void>(() => {})
-  const model = interior ? selected.modelUrl : null
+  const rooms=interior?selected.interior?.rooms:undefined
+  const model = interior&&!rooms?.length ? selected.modelUrl : null
   const mapped = !!selected.footprint?.length
   const [simple, setSimple] = useState(false)
   const towers = !interior && !units.some((u) => /plot|villa|land parcel/i.test(u.kind + " " + u.unitType))
@@ -49,7 +52,7 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
       u.unitType,
       u.bedrooms,
     ]),
-    detailed,
+    rooms,chosen,furnished,tall,detailed,
     selected.id,
     visible,
     interior,
@@ -89,8 +92,9 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
     scene.add(sun, new T.HemisphereLight(0xf2f7ff, 0xffebd5, 1.88))
     const mode = (mapped ? "plan" : "") + (interior ? "unit" : "project")
     const site = detailed ? architecture(lots(units, mapped), selected, new Set(visible), cut) : null
+    const floorplan=rooms?.length?buildRooms(rooms,chosen,furnished,tall):null
     const { group, parts, mesh } =
-      site ||
+      floorplan || site ||
       (mapped ? buildFromPlan : buildProperty)(
         interior ? [selected] : units,
         selected,
@@ -193,7 +197,7 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
     observer.observe(el)
     const ray = new T.Raycaster()
     function at(e: PointerEvent) {
-      if (interior) return
+      if (interior&&!floorplan) return
       const rect = canvas.getBoundingClientRect()
       ray.setFromCamera(
         new T.Vector2(
@@ -202,6 +206,11 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
         ),
         camera,
       )
+      if(floorplan){
+ const hit=ray.intersectObjects(group.children,true)[0]
+ if(hit&&e.type==="pointerup")onRoom?.(hit.object.parent!.userData.room)
+ return
+ }
       if (site) {
         const hit = ray.intersectObjects(site.shells, false)[0]
         // Broad floor shells keep pointer movement independent of the number of window panes.
@@ -267,7 +276,7 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
       <div ref={host} className="viewport" />
       <div className="model-caption">
         {hover ||
-          (model
+          (rooms?.length ? (rooms[chosen]?.name||rooms.length+" rooms · select a room"):model
             ? "Linked 3D model"
             : mapped
               ? interior

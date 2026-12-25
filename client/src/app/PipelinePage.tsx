@@ -215,14 +215,8 @@ export function PipelinePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-5 border-b border-black/15 pb-6 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Revenue workspace</p>
-          <h2 className="mt-1 font-display text-4xl tracking-tight sm:text-5xl">Deal pipeline</h2>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Drag opportunities between stages or use the stage selector for an accessible keyboard workflow.
-          </p>
-        </div>
+      <div className="page-line">
+        <h2>Deal pipeline</h2>
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative min-w-72">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

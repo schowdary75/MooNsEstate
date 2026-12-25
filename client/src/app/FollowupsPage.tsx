@@ -320,13 +320,8 @@ export function FollowupsPage() {
   return (
     <div className="space-y-6">
       {/* Header Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Lead Follow-Ups</h1>
-          <p className="text-sm text-muted-foreground">
-            Schedule, track, and close real estate lead communications with reminders and guided scripts.
-          </p>
-        </div>
+      <div className="page-line">
+        <h1>Lead Follow-Ups</h1>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => refetch()} className="gap-2">
             <RefreshCw className="size-4" />

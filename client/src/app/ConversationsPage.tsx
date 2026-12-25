@@ -73,12 +73,8 @@ export function ConversationsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Unified Inbox</p>
-          <h1 className="font-display text-3xl font-bold">Customer conversations</h1>
-          <p className="mt-1 text-sm text-muted-foreground">WhatsApp and email history stay mapped to the correct lead and owner.</p>
-        </div>
+      <header className="page-line">
+        <h1>Customer conversations</h1>
         <div className="flex flex-wrap gap-2">
           <div className="relative min-w-64 flex-1">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

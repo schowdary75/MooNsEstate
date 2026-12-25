@@ -357,12 +357,8 @@ export function ModulePage({ module }: { module: ModuleConfig }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">{module.group}</p>
-          <h2 className="mt-1 font-display text-4xl tracking-tight sm:text-5xl">{module.label}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">Search, review, and manage {module.label.toLowerCase()} from one focused view.</p>
-        </div>
+      <div className="page-line">
+        <h2>{module.label}</h2>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => query.refetch()} disabled={query.isFetching}>
             <RefreshCw className={query.isFetching ? "animate-spin" : ""} /> Refresh

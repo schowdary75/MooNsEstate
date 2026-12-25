@@ -260,7 +260,7 @@ export function LeadDesk({ classic }: { classic: () => void }) {
   if (error) return <p>Could not load the lead desk. Refresh to retry.</p>
   return (
     <div className="estate stack leads-hub">
-      <header className="bar">
+      <header className="bar page-line">
         <div className="actions">
           <h2>Leads</h2>
           <span className="count">{leads.length}</span>
@@ -294,9 +294,9 @@ export function LeadDesk({ classic }: { classic: () => void }) {
             </PopoverContent>
           </Popover>
           {manager && (
-            <button className="act" onClick={() => show("Capture & routing")}>
+            <button className="act" aria-label="Capture & routing" onClick={() => show("Capture & routing")}>
               <Workflow size={16} />
-              Capture & routing
+              <span className="hidden sm:inline">Capture & routing</span>
             </button>
           )}
           <button className="primary" onClick={() => show("New Lead")}>

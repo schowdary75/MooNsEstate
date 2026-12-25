@@ -1,3 +1,4 @@
+import {interiorSchema} from "./plan-import.js"
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import { Router, json } from "express"
 import { rateLimit } from "express-rate-limit"
@@ -309,6 +310,7 @@ growth.patch("/units/:id", requirePermission("inventory.manage"), async (req: Au
   const uri = z.string().url().startsWith("https://").max(2000).nullable().optional()
   const patch = z
     .object({
+      interior:interiorSchema.optional(),
       planUrl: uri,
       photoUrl: uri,
       modelUrl: uri,
@@ -346,7 +348,7 @@ growth.patch("/units/:id", requirePermission("inventory.manage"), async (req: Au
         actorUserId: req.auth!.userId,
         action: "unit.updated",
         entityId: id,
-        metadata: patch,
+        metadata: patch.interior ? {rooms:patch.interior.rooms.length} : patch,
       },
     })
   })

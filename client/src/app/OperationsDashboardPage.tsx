@@ -109,14 +109,8 @@ export function OperationsDashboardPage() {
 
   return (
     <div className="space-y-7">
-      <section className="flex flex-col gap-5 border-b border-black/10 pb-7 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-muted-foreground">Management command centre</p>
-          <h1 className="mt-2 font-display text-4xl tracking-tight sm:text-6xl">Sales, profit and inventory—today.</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Agreement-recognized sales, deal margin, collections, cancellations and team performance from auditable records.
-          </p>
-        </div>
+      <section className="page-line">
+        <h1>Business performance</h1>
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-xs font-semibold">From<Input className="mt-1 w-40" type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
           <label className="text-xs font-semibold">To<Input className="mt-1 w-40" type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>

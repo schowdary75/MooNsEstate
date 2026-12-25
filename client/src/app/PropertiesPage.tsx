@@ -1572,13 +1572,8 @@ export function PropertiesPage() {
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">Property Inventory & Media Catalog</h1>
-          <p className="text-sm text-muted-foreground">
-            Multi-location, multi-builder & floor level inventory catalog with HD photo galleries and floor plans.
-          </p>
-        </div>
+      <div className="page-line">
+        <h1>Property inventory</h1>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => refetch()} className="gap-2">
             <RefreshCw className="size-4" /> Refresh

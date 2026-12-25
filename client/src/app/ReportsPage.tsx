@@ -50,12 +50,8 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 border-b border-black/15 pb-6 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Business intelligence</p>
-          <h2 className="mt-1 font-display text-4xl tracking-tight sm:text-5xl">Reports & analytics</h2>
-          <p className="mt-2 text-sm text-muted-foreground">Live performance reporting generated from CRM records.</p>
-        </div>
+      <div className="page-line">
+        <h2>Reports & analytics</h2>
         <div className="flex flex-wrap gap-2 print:hidden">
           <Button variant="outline" onClick={() => analytics.refetch()}><RefreshCw /> Refresh</Button>
           <Button variant="outline" onClick={exportReport} disabled={!analytics.data}><Download /> Export data</Button>

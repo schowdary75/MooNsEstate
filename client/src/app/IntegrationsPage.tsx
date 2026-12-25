@@ -135,10 +135,7 @@ export function IntegrationsPage() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet-700">Administration</p>
-        <h1 className="font-display text-3xl font-bold">Integration health</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Secrets are encrypted server-side and are never returned to this browser.</p>
+      <header className="page-line"><h1>Integration health</h1>
       </header>
       <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
         <div className="space-y-2">

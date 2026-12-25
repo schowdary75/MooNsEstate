@@ -54,12 +54,8 @@ export function BillingPage() {
   const active = summary.data?.subscription
   return (
     <div className="space-y-6">
-      <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-indigo-700">SaaS Billing</p>
-          <h1 className="font-display text-3xl font-bold">Plan and usage</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Razorpay is the INR default; Stripe remains available for international workspaces.</p>
-        </div>
+      <header className="page-line">
+        <h1>Plan and usage</h1>
         {active && (
           <Card className="min-w-72">
             <CardContent className="flex items-center justify-between p-4">

@@ -216,13 +216,8 @@ export function EmailTemplatesPage() {
   return (
     <div className="space-y-6">
       {/* Header Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-display text-3xl font-bold tracking-tight">Customer Email Templates</h1>
-          <p className="text-sm text-muted-foreground">
-            Responsive, branded HTML templates for welcome inquiries, site visits, proposals, follow-ups, offer terms, invoices & closing deals.
-          </p>
-        </div>
+      <div className="page-line">
+        <h1>Customer Email Templates</h1>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => refetch()} className="gap-2">
             <RefreshCw className="size-4" /> Refresh

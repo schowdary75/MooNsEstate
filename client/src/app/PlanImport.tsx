@@ -106,7 +106,8 @@ export default function PlanImport({
     const result = await run(
       "projects/" + projectId + "/inventory/plan",
       {
-        units: mapped.map(({ id, unitNumber, block, level, footprint }) => ({
+        units: mapped.map(({ id, unitNumber, block, level, footprint,interior }) => ({
+          interior,
           id,
           unitNumber,
           block,
@@ -125,12 +126,12 @@ export default function PlanImport({
     }
   }
   return (
-    <section className="panel stack" aria-label="Building plans">
+    <section className="stack plan-upload" aria-label="Building plans">
       <div className="bar">
-        <div>
+        <div className="actions">
           <h3>Building plans</h3>
-          <small>
-            PDF, DWG, DXF, IFC, PNG, JPG or WebP · Files stay on this device. Only reviewed outlines and unit
+          <small className="hidden xl:inline">
+            PDF, DWG, DXF, IFC, PNG, JPG or WebP · Files stay on this device. Only reviewed outlines, rooms and unit
             labels are saved.
           </small>
         </div>
@@ -432,7 +433,7 @@ export default function PlanImport({
                         </button>
                       </div>
                       <small className={m.issue ? "warn" : ""}>
-                        {m.issue || (m.id ? "Linked · " + m.status : "New · blocked")}
+                        {m.issue || (m.id ? "Linked · " + m.status : "New · blocked")}{m.interior&&" · "+m.interior.rooms.length+" rooms"}
                       </small>
                     </div>
                   )
@@ -450,7 +451,7 @@ export default function PlanImport({
                   ? "Resolve missing, duplicate or conflicting labels on all sheets."
                   : rows.length > 500
                     ? "Import at most 500 units at once."
-                    : "Replaces matched outlines only. New units stay blocked until released."}
+                    : "Updates matched outlines and any detected interiors. New units stay blocked until released."}
               </p>
             </div>
             <button

@@ -12,6 +12,7 @@ export type Unit3D = {
   bedrooms?: number
   status: string
   modelUrl?: string
+  interior?:import("./interiors").Interior
   footprint?: [number, number][]
 }
 type Part = { x: number; y: number; z: number; w: number; h: number; d: number; color: string; unit?: Unit3D }

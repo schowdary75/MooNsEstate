@@ -1,21 +1,18 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router"
+import { Link, Outlet, useLocation, useNavigate } from "react-router"
 import {
   Bell,
   Building2,
   Check,
-  ChevronDown,
   ChevronsLeft,
   ChevronsRight,
   Columns3,
   Command as CommandIcon,
-  CircleDollarSign,
   LayoutDashboard,
   LogOut,
   Menu,
   Search,
-  type LucideIcon,
   UserRound,
 } from "lucide-react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -45,50 +42,7 @@ import { api, errorMessage } from "./api"
 import { t } from "./i18n"
 import { modules } from "./modules"
 
-type NavigationSection = {
-  label: string
-  keys: readonly string[]
-  links?: readonly {
-    path: string
-    label: string
-    icon: LucideIcon
-    end?: boolean
-  }[]
-}
-
-const navigationSections: readonly NavigationSection[] = [
-  {
-    label: "Overview",
-    keys: ["reports"],
-    links: [
-      { path: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-      { path: "/management", label: "Management intelligence", icon: LayoutDashboard },
-    ],
-  },
-  {
-    label: "Sales",
-    keys: ["opportunities", "meta-acquisition"],
-    links: [
-      { path: "/sales", label: "Sales desk", icon: CircleDollarSign },
-      { path: "/pipeline", label: "Deal pipeline", icon: Columns3 },
-    ],
-  },
-  {
-    label: "Inventory",
-    keys: [],
-    links: [
-      { path: "/estate", label: "Estate operations", icon: Building2 },
-      { path: "/inventory", label: "Project cockpit", icon: Building2 },
-      { path: "/properties", label: "Properties", icon: Building2 },
-      { path: "/developers", label: "Builders & developers", icon: Building2 },
-    ],
-  },
-  { label: "Customers", keys: ["leads", "contacts", "accounts"], links: [] },
-  { label: "Activities", keys: ["followups", "tasks", "meetings", "calls", "calendar"] },
-  { label: "Communications", keys: ["conversations", "emails", "email-templates"] },
-  { label: "Finance", keys: ["invoices", "payments", "documents", "billing"] },
-] as const
-
+import {WorkspaceRail,WorkspaceTabs,Crumbs} from "./Workspaces"
 const administrationModuleKeys = [
   "users",
   "roles",
@@ -131,126 +85,14 @@ function Brand({ collapsed = false }: { collapsed?: boolean }) {
   )
 }
 
-function NavContent({ collapsed = false, close }: { collapsed?: boolean; close?: () => void }) {
-  const { user } = useAuth()
-  const location = useLocation()
-  const isAdmin = ["platform_owner", "organization_owner", "organization_admin"].includes(user?.role || "")
-  const visibleModules = modules.filter((item) => !item.adminOnly || isAdmin)
-  const activeSection = navigationSections.find((section) =>
-    (section.links?.some((item) =>
-      item.end ? location.pathname === item.path : location.pathname === item.path || location.pathname.startsWith(`${item.path}/`),
-    ) || false) ||
-    visibleModules.some((item) =>
-      (section.keys as readonly string[]).includes(item.key) &&
-      (location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)),
-    ),
-  )?.label
-  const [openSections, setOpenSections] = useState<Set<string>>(
-    () => new Set(["Overview", "Customers", activeSection].filter(Boolean) as string[]),
-  )
-
-  useEffect(() => {
-    if (!activeSection) return
-    setOpenSections((current) => {
-      if (current.has(activeSection)) return current
-      const next = new Set(current)
-      next.add(activeSection)
-      return next
-    })
-  }, [activeSection])
-
-  const navItem = (to: string, label: string, icon: ReactNode, end = false) => (
-    <NavLink
-      key={to}
-      end={end}
-      to={to}
-      onClick={close}
-      title={collapsed ? label : undefined}
-      aria-label={collapsed ? label : undefined}
-      className={({ isActive }) =>
-        cn(
-          "flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors",
-          collapsed && "justify-center px-0",
-          isActive
-            ? "bg-black text-white hover:bg-black hover:text-white"
-            : "text-black/70 hover:bg-black/5 hover:text-black",
-        )
-      }
-    >
-      {icon}
-      {!collapsed && <span className="truncate">{label}</span>}
-    </NavLink>
-  )
-
-  return (
-    <nav aria-label="Primary navigation" className="space-y-2">
-      {navigationSections.map((section) => {
-        const configuredLinks = section.links || []
-        const moduleItems = visibleModules
-          .filter((item) => (section.keys as readonly string[]).includes(item.key))
-          .sort((left, right) =>
-            (section.keys as readonly string[]).indexOf(left.key) -
-            (section.keys as readonly string[]).indexOf(right.key),
-          )
-        const items = [
-          ...configuredLinks.map((item) => ({
-            path: item.path,
-            label: item.label,
-            icon: item.icon,
-            end: "end" in item ? item.end : false,
-          })),
-          ...moduleItems.map((item) => ({
-            path: item.path,
-            label: item.label,
-            icon: item.icon,
-            end: false,
-          })),
-        ]
-        if (!items.length) return null
-        const isOpen = collapsed || openSections.has(section.label)
-        const isActive = activeSection === section.label
-        return (
-          <div key={section.label} className={cn("rounded-xl", isActive && !collapsed && "bg-black/[0.025]")}>
-            {!collapsed && (
-              <button
-                type="button"
-                aria-expanded={isOpen}
-                onClick={() => setOpenSections((current) => {
-                  const next = new Set(current)
-                  if (next.has(section.label)) next.delete(section.label)
-                  else next.add(section.label)
-                  return next
-                })}
-                className={cn(
-                  "flex h-9 w-full items-center justify-between rounded-lg px-3 text-left text-[10px] font-bold uppercase tracking-[0.18em] transition-colors",
-                  isActive ? "text-black" : "text-muted-foreground hover:bg-black/5 hover:text-black",
-                )}
-              >
-                <span>{section.label}</span>
-                <ChevronDown className={cn("size-3.5 transition-transform", !isOpen && "-rotate-90")} />
-              </button>
-            )}
-            <div className={cn("space-y-1", !collapsed && "px-1 pb-1", !isOpen && "hidden")}>
-              {items.map((item) => navItem(
-                item.path,
-                item.label,
-                <item.icon className="size-4 shrink-0" />,
-                item.end,
-              ))}
-            </div>
-          </div>
-        )
-      })}
-    </nav>
-  )
-}
-
 export function AppShell() {
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { user, logout } = useAuth()
-  const [collapsed, setCollapsed] = useState(false)
+  const [pinned,pin]=useState(()=>localStorage.getItem("estate.pin")!=="off")
+ const [hover,expand]=useState(false)
+ const collapsed=!pinned&&!hover
   const [mobileOpen, setMobileOpen] = useState(false)
   const [commandOpen, setCommandOpen] = useState(false)
   const workspaces = useQuery({
@@ -298,21 +140,6 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", handler)
   }, [])
 
-  const current = useMemo(
-    () => modules.find((item) => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`)),
-    [location.pathname],
-  )
-  const currentLabel = location.pathname === "/estate" ? "Estate operations" : location.pathname === "/pipeline"
-    ? "Deal pipeline"
-    : location.pathname === "/management"
-      ? "Management intelligence"
-      : location.pathname === "/developers"
-        ? "Builders & developers"
-      : location.pathname === "/inventory"
-        ? "Project cockpit"
-    : location.pathname === "/sales"
-      ? "Sales desk"
-      : current?.label || "Dashboard"
   const activeWorkspace = workspaces.data?.find((workspace) => workspace.active)
   const unreadCount = unreadConversations.data?.reduce(
     (sum, conversation) => sum + conversation.unreadCount,
@@ -331,19 +158,19 @@ export function AppShell() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f7f8fa]">
-      <aside
+    <div className="estate-workspace min-h-screen bg-[#fafafb]">
+      <aside onMouseEnter={()=>expand(true)} onMouseLeave={()=>expand(false)} onFocus={()=>expand(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))expand(false)}}
         className={cn(
           "fixed inset-y-0 left-0 z-40 hidden border-r border-black/10 bg-white transition-[width] duration-200 lg:flex lg:flex-col",
-          collapsed ? "w-[76px]" : "w-[252px]",
+          collapsed ? "w-[72px]" : "w-[216px]",
         )}
       >
-        <div className={cn("flex h-[72px] items-center border-b border-black/10 px-5", collapsed && "justify-center px-0")}>
+        <div className={cn("flex h-[60px] items-center border-b border-black/10 px-5", collapsed && "justify-center px-0")}>
           <Brand collapsed={collapsed} />
         </div>
         <ScrollArea className="flex-1">
-          <div className={cn("p-4", collapsed && "px-3")}>
-            <NavContent collapsed={collapsed} />
+          <div className="px-3 py-5">
+            <WorkspaceRail collapsed={collapsed} />
           </div>
         </ScrollArea>
         <div className="border-t border-black/10 p-3">
@@ -351,17 +178,17 @@ export function AppShell() {
             variant="ghost"
             size={collapsed ? "icon" : "default"}
             className={cn(!collapsed && "w-full justify-start")}
-            onClick={() => setCollapsed((value) => !value)}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={()=>{localStorage.setItem("estate.pin",pinned?"off":"on");pin(!pinned);expand(false)}}
+            aria-label={pinned ? "Unpin sidebar" : "Pin sidebar"}
           >
             {collapsed ? <ChevronsRight /> : <ChevronsLeft />}
-            {!collapsed && "Collapse navigation"}
+            {!collapsed && (pinned?"Unpin sidebar":"Pin sidebar")}
           </Button>
         </div>
       </aside>
 
-      <div className={cn("transition-[padding] duration-200", collapsed ? "lg:pl-[76px]" : "lg:pl-[252px]")}>
-        <header className="sticky top-0 z-30 flex h-[72px] items-center gap-3 border-b border-black/10 bg-white/95 px-4 backdrop-blur sm:px-6">
+      <div className={cn("transition-[padding] duration-200", pinned ? "lg:pl-[216px]" : "lg:pl-[72px]")}>
+        <header className="sticky top-0 z-30 flex h-[60px] items-center gap-3 border-b border-black/10 bg-white/95 px-4 backdrop-blur sm:px-6">
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
               <Button variant="outline" size="icon" className="lg:hidden" aria-label="Open navigation">
@@ -370,15 +197,15 @@ export function AppShell() {
             </SheetTrigger>
             <SheetContent side="left" className="w-[290px] p-0">
               <SheetTitle className="sr-only">Navigation</SheetTitle>
-              <div className="flex h-[72px] items-center border-b px-5"><Brand /></div>
-              <ScrollArea className="h-[calc(100vh-72px)] p-4">
-                <NavContent close={() => setMobileOpen(false)} />
+              <div className="flex h-[60px] items-center border-b px-5"><Brand /></div>
+              <ScrollArea className="h-[calc(100vh-60px)] p-4">
+                <WorkspaceRail close={() => setMobileOpen(false)} />
               </ScrollArea>
             </SheetContent>
           </Sheet>
 
           <div className="min-w-0">
-            <h1 className="flex items-center gap-2 truncate text-sm font-semibold"><span className="hidden font-normal text-muted-foreground sm:inline">Workspace　/</span>{currentLabel}</h1>
+            <h1 className="flex items-center gap-2 truncate text-sm font-semibold"><Crumbs/></h1>
           </div>
 
           <div className="ml-auto flex items-center gap-2">
@@ -510,7 +337,8 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="w-full min-w-0 p-4 sm:p-6">
+        <main className="w-full min-w-0 px-3 py-2 sm:px-5 sm:py-3">
+          <WorkspaceTabs/>
           <Outlet />
         </main>
       </div>

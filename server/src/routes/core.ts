@@ -6,7 +6,7 @@ import { requireAuth, requirePermission, type AuthRequest } from "../auth.js"
 import { projectSlugForProperty, syncPropertyInventory } from "../crud.js"
 import { requireWritableSubscription } from "../entitlements.js"
 import { geocodeAddress, normalizeEmail, normalizePhone } from "../providers.js"
-import { canManageOrganization, canManageSales, ensureRoleCatalog } from "../tenancy.js"
+import { canManageOrganization, canManageSales, ensureRoleCatalog, permissionsByRole } from "../tenancy.js"
 
 const leadInput = z.object({
   leadName: z.string().trim().min(1).max(180),
@@ -436,6 +436,29 @@ coreRouter.delete("/organization-domains/:id", async (req: AuthRequest, res, nex
   } catch (error) { next(error) }
 })
 
+const adjustable = ["properties.write","inventory.manage","leads.write","deals.write","deals.execute","collections.manage","communications.send","meta.sync"]
+const teamRoles = ["agent","sales_manager","finance","marketing_manager","read_only"]
+coreRouter.get("/my-actions", async(req:AuthRequest,res)=>{
+ const name=req.auth!.membershipRole!,organizationId=req.auth!.organizationId
+ const role=await prisma.role.findUnique({where:{organizationId_name:{organizationId,name}}})
+ const disabled=Array.isArray(role?.disabledActions)?role.disabledActions:[]
+ res.json({data:(permissionsByRole[name]||[]).filter(k=>!disabled.includes(k))})
+})
+coreRouter.patch("/roles/:id/actions",requirePermission("members.manage"),async(req:AuthRequest,res)=>{
+ const {key,enabled}=z.object({key:z.string(),enabled:z.boolean()}).strict().parse(req.body)
+ const organizationId=req.auth!.organizationId
+ const changed=await prisma.$transaction(async tx=>{
+ const role=await tx.role.findFirst({where:{id:String(req.params.id),organizationId,system:true,name:{in:teamRoles}}})
+ if(!role||!adjustable.includes(key)||!permissionsByRole[role.name]?.includes(key))return false
+ const disabled=new Set(Array.isArray(role.disabledActions)?role.disabledActions.filter((k):k is string=>typeof k==="string"):[])
+ if(enabled)disabled.delete(key);else disabled.add(key)
+ await tx.role.update({where:{id:role.id},data:{disabledActions:[...disabled]}})
+ await tx.auditEvent.create({data:{organizationId,actorUserId:req.auth!.userId,action:"role.permission_changed",entityType:"role",entityId:role.id,metadata:{key,enabled}}})
+ return true
+ },{isolationLevel:"Serializable"})
+ if(!changed){res.status(403).json({error:"This permission is protected"});return}
+ res.json({data:{enabled}})
+})
 coreRouter.get("/roles", async (req: AuthRequest, res, next) => {
   try {
     const data = await prisma.role.findMany({
@@ -450,7 +473,8 @@ coreRouter.get("/roles", async (req: AuthRequest, res, next) => {
     res.json({
       data: data.map((role) => ({
         ...role,
-        permissions: role.permissions.map((item) => item.permission.key),
+        permissions: (permissionsByRole[role.name] || role.permissions.map((item) => item.permission.key)).filter(k=>!Array.isArray(role.disabledActions)||!role.disabledActions.includes(k)),
+        adjustable: teamRoles.includes(role.name)?adjustable.filter(k=>permissionsByRole[role.name]?.includes(k)):[],
       })),
     })
   } catch (error) { next(error) }
@@ -496,6 +520,10 @@ coreRouter.patch("/memberships/:id", async (req: AuthRequest, res, next) => {
     })
     if (!membership) {
       res.status(404).json({ error: "Membership not found" })
+      return
+    }
+    if (membership.userId === req.auth!.userId || !teamRoles.includes(input.role) || !teamRoles.includes(membership.role)) {
+      res.status(403).json({error:"Self changes and privileged role changes are protected"})
       return
     }
     const role = await prisma.role.findUnique({

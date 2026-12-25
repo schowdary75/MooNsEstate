@@ -48,6 +48,7 @@ const BuyerPortalPage = lazy(() =>
 const PortalVerifyPage = lazy(() =>
   import("./PortalVerifyPage").then((module) => ({ default: module.PortalVerifyPage })))
 
+const Access=lazy(()=>import("./Access"))
 const page = (children: ReactNode) => (
   <Suspense fallback={<div className="grid min-h-64 place-items-center text-sm text-muted-foreground">Loading workspace…</div>}>
     {children}
@@ -60,6 +61,7 @@ function ProtectedModule({ index }: { index: number }) {
   if (module.adminOnly && !["platform_owner", "organization_owner", "organization_admin"].includes(user?.role || "")) {
     return <Navigate to="/" replace />
   }
+  if(module.key==="roles")return page(<Access/>)
   if (module.key === "reports") return page(<ReportsPage />)
   if (module.key === "calendar") return page(<CalendarPage />)
   if (module.key === "followups") return page(<FollowupsPage />)

@@ -36,7 +36,7 @@ const permissionCatalog = [
   "reports.export",
 ] as const
 
-const permissionsByRole: Record<string, readonly string[]> = {
+export const permissionsByRole: Record<string, readonly string[]> = {
   platform_owner: permissionCatalog,
   organization_owner: permissionCatalog,
   organization_admin: permissionCatalog.filter((key) => key !== "billing.manage"),
