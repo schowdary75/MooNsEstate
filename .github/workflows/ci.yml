@@ -18,6 +18,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
       mysql:
         image: mysql:8.4
         env:
@@ -77,6 +86,10 @@ jobs:
 
       - name: Test server
         run: npm --prefix server test
+
+      - name: Verify Redis queue and worker
+        working-directory: server
+        run: node --test test/queue-smoke.mjs
 
       - name: Build
         run: npm run build
