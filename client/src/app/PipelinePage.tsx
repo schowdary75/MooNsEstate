@@ -218,11 +218,11 @@ export function PipelinePage() {
       <div className="page-line">
         <h2>Deal pipeline</h2>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="relative min-w-72">
+          <div className="relative w-36 sm:w-72">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search deals, accounts, owners…" className="pl-9" />
           </div>
-          <Button asChild><Link to="/opportunities"><Target /> Manage opportunities</Link></Button>
+          <Button asChild><Link to="/opportunities"><Target /><span className="max-sm:sr-only">Manage opportunities</span></Link></Button>
         </div>
       </div>
 

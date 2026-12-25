@@ -361,19 +361,19 @@ export function ModulePage({ module }: { module: ModuleConfig }) {
         <h2>{module.label}</h2>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => query.refetch()} disabled={query.isFetching}>
-            <RefreshCw className={query.isFetching ? "animate-spin" : ""} /> Refresh
+            <RefreshCw className={query.isFetching ? "animate-spin" : ""} /><span className="max-sm:sr-only">Refresh</span>
           </Button>
           <Button variant="outline" onClick={() => downloadCsv(module, records)} disabled={!records.length}>
-            <Download /> Export
+            <Download /><span className="max-sm:sr-only">Export</span>
           </Button>
           {module.addMany && (
             <>
               <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(event) => handleImport(event.target.files?.[0])} />
-              <Button variant="outline" onClick={() => fileRef.current?.click()}><FileUp /> Import JSON</Button>
+              <Button variant="outline" onClick={() => fileRef.current?.click()}><FileUp /><span className="max-sm:sr-only">Import JSON</span></Button>
             </>
           )}
           {!module.readOnly && (
-            <Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus /> Add {module.singular}</Button>
+            <Button onClick={() => { setEditing(null); setFormOpen(true) }}><Plus /> Add<span className="max-sm:sr-only"> {module.singular}</span></Button>
           )}
         </div>
       </div>

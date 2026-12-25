@@ -98,7 +98,7 @@ export function DevelopersPage() {
     <div className="space-y-6">
       <section className="page-line">
         <h1>Builders & developers</h1>
-        {canManage && <Button onClick={() => { setEditing(null); setForm(emptyForm); setOpen(true) }}><Plus /> Onboard builder / developer</Button>}
+        {canManage && <Button onClick={() => { setEditing(null); setForm(emptyForm); setOpen(true) }}><Plus /> Add builder</Button>}
       </section>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

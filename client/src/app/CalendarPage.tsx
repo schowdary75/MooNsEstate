@@ -54,7 +54,7 @@ export function CalendarPage() {
       <div className="page-line">
         <h2>Calendar</h2>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => query.refetch()}><RefreshCw /> Refresh</Button>
+          <Button variant="outline" onClick={() => query.refetch()}><RefreshCw /><span className="max-sm:sr-only">Refresh</span></Button>
           <Button variant="outline" onClick={() => setMonth(startOfMonth(new Date()))}>Today</Button>
           <Button variant="outline" size="icon" aria-label="Previous month" onClick={() => setMonth((value) => subMonths(value, 1))}><ChevronLeft /></Button>
           <Button variant="outline" size="icon" aria-label="Next month" onClick={() => setMonth((value) => addMonths(value, 1))}><ChevronRight /></Button>

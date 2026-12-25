@@ -109,12 +109,12 @@ export function OperationsDashboardPage() {
 
   return (
     <div className="space-y-7">
-      <section className="page-line">
+      <section className="page-line period-line">
         <h1>Business performance</h1>
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs font-semibold">From<Input className="mt-1 w-40" type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
-          <label className="text-xs font-semibold">To<Input className="mt-1 w-40" type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
-          <Button asChild><Link to="/sales">Open sales desk</Link></Button>
+          <label className="text-xs font-semibold"><span className="max-lg:sr-only">From</span><Input className="mt-1 w-40" type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label>
+          <label className="text-xs font-semibold"><span className="max-lg:sr-only">To</span><Input className="mt-1 w-40" type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label>
+          <Button asChild><Link to="/sales">Sales</Link></Button>
         </div>
       </section>
 

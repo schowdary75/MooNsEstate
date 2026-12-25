@@ -116,10 +116,10 @@ export function DashboardPage() {
       <section className="page-line">
         <h2>Portfolio overview</h2>
         <div className="flex flex-col items-start gap-3 lg:items-end">
-          <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">
+          <p className="hidden lg:block text-xs uppercase tracking-[0.16em] text-muted-foreground">
             {new Intl.DateTimeFormat("en-IN", { dateStyle: "full" }).format(new Date())}
           </p>
-          <Button asChild size="sm"><Link to="/pipeline"><Target /> Open deal pipeline</Link></Button>
+          <Button asChild size="sm"><Link to="/pipeline"><Target /> Pipeline</Link></Button>
         </div>
       </section>
 

@@ -53,9 +53,9 @@ export function ReportsPage() {
       <div className="page-line">
         <h2>Reports & analytics</h2>
         <div className="flex flex-wrap gap-2 print:hidden">
-          <Button variant="outline" onClick={() => analytics.refetch()}><RefreshCw /> Refresh</Button>
-          <Button variant="outline" onClick={exportReport} disabled={!analytics.data}><Download /> Export data</Button>
-          <Button onClick={() => window.print()}><Printer /> Print report</Button>
+          <Button variant="outline" onClick={() => analytics.refetch()}><RefreshCw /><span className="max-sm:sr-only">Refresh</span></Button>
+          <Button variant="outline" onClick={exportReport} disabled={!analytics.data}><Download /><span className="max-sm:sr-only">Export data</span></Button>
+          <Button onClick={() => window.print()}><Printer /><span className="max-sm:sr-only">Print report</span></Button>
         </div>
       </div>
 

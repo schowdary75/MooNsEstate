@@ -505,7 +505,7 @@ describe("operational inventory and agreement reporting", () => {
       const saveRoom = (r: unknown) => request(app).patch("/api/v1/units/" + unit.id)
         .set("Authorization", auth).send({ interior: { rooms: [r] } })
       expect((await saveRoom({ ...room, openings: [{ ...room.openings[0], edge: 4 }] })).status).toBe(400)
-      expect((await saveRoom(room)).status).toBe(200)
+      expect((await saveRoom(room)).status).toBe(204)
       const saved = await request(app).get("/api/v1/projects/" + projectId + "/inventory").set("Authorization", auth)
       expect(saved.body.data.structures[0].levels[0].units[0]).toMatchObject({ id: unit.id, status: unit.status, interior: { rooms: [room] } })
       const rolesUrl = "/api/v1/roles"

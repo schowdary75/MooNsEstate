@@ -1576,8 +1576,7 @@ export function PropertiesPage() {
         <h1>Property inventory</h1>
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => refetch()} className="gap-2">
-            <RefreshCw className="size-4" /> Refresh
-          </Button>
+            <RefreshCw className="size-4" /><span className="max-sm:sr-only">Refresh</span></Button>
           <Button onClick={() => handleOpenBuilder()} className="gap-2 bg-black text-white hover:bg-black/90">
             <Plus className="size-4" /> Add Property
           </Button>

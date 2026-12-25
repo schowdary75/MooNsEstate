@@ -73,15 +73,15 @@ export function ConversationsPage() {
 
   return (
     <div className="space-y-6">
-      <header className="page-line">
-        <h1>Customer conversations</h1>
+      <header className="page-line inbox-line">
+        <h1>Inbox</h1>
         <div className="flex flex-wrap gap-2">
-          <div className="relative min-w-64 flex-1">
+          <div className="relative w-32 sm:w-64">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, phone, email…" className="pl-9" />
           </div>
           <Select value={channel} onValueChange={setChannel}>
-            <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-20 sm:w-36"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All channels</SelectItem>
               <SelectItem value="whatsapp">WhatsApp</SelectItem>
@@ -89,7 +89,7 @@ export function ConversationsPage() {
             </SelectContent>
           </Select>
           <Select value={status} onValueChange={setStatus}>
-            <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-20 sm:w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
               <SelectItem value="open">Open</SelectItem>
@@ -97,7 +97,7 @@ export function ConversationsPage() {
             </SelectContent>
           </Select>
           <Button variant={unreadOnly ? "default" : "outline"} onClick={() => setUnreadOnly((value) => !value)}>
-            <SlidersHorizontal className="size-4" /> Unread
+            <SlidersHorizontal className="size-4" /><span className="max-sm:sr-only">Unread</span>
           </Button>
         </div>
       </header>
