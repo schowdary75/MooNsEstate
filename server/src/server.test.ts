@@ -511,6 +511,7 @@ describe("operational inventory and agreement reporting", () => {
         .set("Authorization", `Bearer ${token}`)
       expect(competingReservation.status).toBe(409)
 
+      expect((await request(app).post("/api/v1/deals/"+firstDealId+"/execute").set("Authorization",auth).send({agreementNumber:"unapproved"})).status).toBe(409)
       const book=await request(app).post("/api/v1/deals/"+firstDealId+"/book").set("Authorization",auth)
       expect(book.status).toBe(204)
       expect((await prisma.inventoryUnit.findUniqueOrThrow({where:{id:unit.id}})).status).toBe("Booked")
@@ -589,7 +590,8 @@ describe("operational inventory and agreement reporting", () => {
       expect((await estatePost(action,{action:"Pay"})).status).toBe(204)
       expect((await estatePost(action,{action:"Pay"})).status).toBe(409)
       const entries=await prisma.journal.findMany({where:{organizationId:organization.id}})
-      expect(entries.map(e=>e.debit).sort()).toEqual(["Bank","Receivables"])
+      expect(entries.map(e=>e.debit).sort()).toEqual(["Bank","Bank","Receivables","Receivables"])
+      expect((await request(app).post("/api/v1/deals/"+firstDealId+"/payments").set("Authorization",auth).send({amount:1000000,reference:`PAY-${suffix}`,paidAt:executedAt})).status).toBe(409)
       const raceUnit=inventory.body.data.structures[0].levels[1].units[0].id
       const drafts=await Promise.all([1,2].map(()=>request(app).post("/api/v1/deals").set("Authorization",auth).send({unitId:raceUnit,grossPrice:100})))
       const race=await Promise.all(drafts.map(r=>request(app).post("/api/v1/deals/"+r.body.data.id+"/reserve").set("Authorization",auth)))

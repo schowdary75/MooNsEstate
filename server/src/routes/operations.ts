@@ -113,7 +113,7 @@ const dealInput = z.object({
 })
 
 const paymentInput = z.object({
-  amount: z.number().positive().max(10_000_000_000_000),
+  amount: z.number().positive().multipleOf(0.01).max(10_000_000_000_000),
   reference: z.string().trim().max(180).optional(),
   paymentMethod: z.string().trim().max(80).optional(),
   paidAt: z.coerce.date(),
@@ -817,8 +817,8 @@ operationsRouter.post("/deals", requirePermission("deals.write"), async (req: Au
     if(input.buyerProfileId&&!await prisma.buyerProfile.findFirst({where:{id:input.buyerProfileId,organizationId}}))throw new Conflict("Unknown buyer")
     if(input.buyerProfileId&&!FINANCIAL_ROLES.has(req.auth!.membershipRole||""))throw new OperationalError("Manager approval required",403)
     if(input.terms?.commissionRate!==undefined)input.brokerage=Math.round((input.grossPrice-input.discount)*input.terms.commissionRate)/100
-    if (input.discount > input.grossPrice) {
-      res.status(400).json({ error: "Discount cannot exceed the gross price" })
+    if (input.discount >= input.grossPrice) {
+      res.status(400).json({ error: "Discount must be less than gross price" })
       return
     }
     const unit = await prisma.inventoryUnit.findFirst({
@@ -917,8 +917,8 @@ operationsRouter.post(
         const current = await tx.salesDeal.findFirstOrThrow({
           where: { id: String(req.params.dealId), organizationId: req.auth!.organizationId },
         })
-        if (!["Draft", "Reserved","Booked"].includes(current.status)) {
-          throw new OperationalError("Only a draft or reserved deal can execute an agreement", 409)
+        if (current.status!=="Booked") {
+          throw new OperationalError("Approve the booking before recording an agreement", 409)
         }
         const competing = await tx.salesDeal.findFirst({
           where: {
@@ -939,8 +939,13 @@ operationsRouter.post(
           await tx.activityEvent.create({data:{organizationId,leadId:lead.id,actorUserId,type:"sale.completed",title:"Sale completed · "+current.dealNumber}})
         }
         if(current.opportunityId)await tx.opportunity.update({where:{id:current.opportunityId,organizationId},data:{stage:"Closed Won",amount:String(current.netSaleValue),probability:"100"}})
+        await tx.journal.create({data:{
+          organizationId, projectId:current.projectId, postedBy:actorUserId,
+          reference:"sale-"+current.id, description:current.dealNumber,
+          debit:"Receivables",credit:"Sales",amount:current.netSaleValue,
+        }})
         const soldUnit = await tx.inventoryUnit.update({
-          where: { id: current.unitId,organizationId,status:current.status==="Draft"?{in:["Available","Hold"]}:current.status },
+          where: { id: current.unitId,organizationId,status:"Booked" },
           data: { status: "Sold", statusChangedAt: input.agreementExecutedAt },
         })
         if (soldUnit.legacyPropertyId) {
@@ -996,6 +1001,15 @@ operationsRouter.post(
           },
         })
         if(current.status==="AgreementExecuted"){
+          const scope={organizationId:current.organizationId,projectId:current.projectId}
+          const sale=await tx.journal.findFirst({where:{...scope,reference:"sale-"+current.id}})
+          if(sale){
+            const reversal={...scope,postedBy:req.auth!.userId,description:"Cancellation · "+current.dealNumber}
+            await tx.journal.create({data:{...reversal,reference:"void-"+current.id,amount:sale.amount,debit:"Sales",credit:"Receivables"}})
+            // Hold collected funds as a customer liability pending an approved refund.
+            const paid=await tx.dealPayment.aggregate({where:{organizationId:current.organizationId,dealId:current.id,status:"Confirmed"},_sum:{amount:true}})
+            if(paid._sum.amount)await tx.journal.create({data:{...reversal,reference:"deposit-"+current.id,amount:paid._sum.amount,debit:"Receivables",credit:"Deposits"}})
+          }
           if(current.opportunityId)await tx.opportunity.updateMany({where:{organizationId:current.organizationId,id:current.opportunityId},data:{stage:"Closed Lost",probability:"0"}})
           if(current.leadId&&!await tx.salesDeal.findFirst({where:{organizationId:current.organizationId,leadId:current.leadId,status:"AgreementExecuted"}})){
             await tx.lead.updateMany({where:{organizationId:current.organizationId,id:current.leadId},data:{convertedAt:null,leadStatus:"Closed Lost"}})
@@ -1035,24 +1049,24 @@ operationsRouter.post(
   async (req: AuthRequest, res, next) => {
     try {
       const input = paymentInput.parse(req.body)
-      const deal = await prisma.salesDeal.findFirst({
-        where: { id: String(req.params.dealId), organizationId: req.auth!.organizationId },
-      })
-      if (!deal) {
-        res.status(404).json({ error: "Deal not found" })
-        return
-      }
-      const payment = await prisma.dealPayment.create({
-        data: {
-          ...input,
-          organizationId: req.auth!.organizationId,
-          dealId: deal.id,
-          currency: deal.currency,
-          recordedBy: req.auth!.userId,
-        },
-      })
+      const organizationId=req.auth!.organizationId
+      const dealId=String(req.params.dealId)
+      const postedBy=req.auth!.userId
+      const payment = await prisma.$transaction(async tx=>{
+        const deal=await tx.salesDeal.findFirstOrThrow({where:{organizationId,id:dealId}})
+        if(deal.status!=="AgreementExecuted")throw new Conflict("Record sale receipts against an executed agreement")
+        const scope={organizationId,dealId,status:"Confirmed"}
+        if(input.status==="Confirmed"){
+          if(input.reference&&await tx.dealPayment.findFirst({where:{...scope,reference:input.reference}}))throw new Conflict("Receipt already recorded")
+          const paid=await tx.dealPayment.aggregate({where:scope,_sum:{amount:true}})
+          if(deal.netSaleValue.minus(paid._sum.amount||0).lt(input.amount))throw new Conflict("Receipt exceeds outstanding balance")
+        }
+        const receipt=await tx.dealPayment.create({data:{...input,organizationId,dealId,currency:deal.currency,recordedBy:postedBy}})
+        if(input.status==="Confirmed")await tx.journal.create({data:{organizationId,projectId:deal.projectId,postedBy,reference:"receipt-"+receipt.id,description:deal.dealNumber+" · receipt",debit:"Bank",credit:"Receivables",amount:receipt.amount}})
+        return receipt
+      },{isolationLevel:"Serializable"})
       await audit(req, "deal.payment_recorded", "deal_payment", payment.id, {
-        dealId: deal.id,
+        dealId,
         amount: input.amount,
         status: input.status,
       })

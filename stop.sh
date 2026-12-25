@@ -102,4 +102,8 @@ if [[ -f "$MANAGED_MARKER" && -f "$COMPOSE_ENV" ]] && command -v docker >/dev/nu
   docker compose --env-file "$COMPOSE_ENV" stop database >/dev/null 2>&1 || true
 fi
 
+if [[ -f "$RUNTIME_DIR/native-mysql" ]]; then
+  powershell.exe -NoProfile -NonInteractive -File "$(cygpath -w "$ROOT_DIR/local-mysql.ps1")" -Stop
+fi
+
 printf 'Stopped. Your local database and data were preserved.\n'

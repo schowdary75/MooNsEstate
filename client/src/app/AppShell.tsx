@@ -324,7 +324,7 @@ export function AppShell() {
   }
 
   return (
-    <div className="min-h-screen bg-transparent">
+    <div className="min-h-screen bg-[#f7f8fa]">
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-40 hidden border-r border-black/10 bg-white transition-[width] duration-200 lg:flex lg:flex-col",
@@ -371,8 +371,7 @@ export function AppShell() {
           </Sheet>
 
           <div className="min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">MooNsEstate</p>
-            <h1 className="truncate font-display text-xl">{currentLabel}</h1>
+            <h1 className="flex items-center gap-2 truncate text-sm font-semibold"><span className="hidden font-normal text-muted-foreground sm:inline">Workspace　/</span>{currentLabel}</h1>
           </div>
 
           <div className="ml-auto flex items-center gap-2">
@@ -501,7 +500,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="w-full min-w-0 p-4 sm:p-6 lg:p-8">
+        <main className="w-full min-w-0 p-4 sm:p-6">
           <Outlet />
         </main>
       </div>

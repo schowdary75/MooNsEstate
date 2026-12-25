@@ -32,14 +32,14 @@ export function NewLead({leads,open,close}:any){
  e.preventDefault()
  const v=values(e.currentTarget)
  if(!v.phone&&!v.email)return toast.error("Enter a phone number or email")
- const result=await run("leads",{leadName:v.name,leadEmail:v.email,leadPhoneNumber:v.phone,leadSource:v.source,priority:v.priority,notes:v.notes,consentStatus:v.consent?"granted":"unknown",requirements:{...reqs(v),...handles(v),campaign:v.campaign,team:v.team}},"Lead created")
+ const result=await run("leads",{leadName:v.name,leadAddress:v.address,leadEmail:v.email,leadPhoneNumber:v.phone,leadSource:v.source,priority:v.priority,notes:v.notes,consentStatus:v.consent?"granted":"unknown",requirements:{...reqs(v),...handles(v),campaign:v.campaign,team:v.team}},"Lead created")
  if(result)open(result.data.id)
  }}>
  <Field label="Full name" name="name" required/>
  <div className="pair"><Field label="Phone" type="tel" name="phone"/><Field label="Email" type="email" name="email"/></div>
  {matches.length>0&&<div className="stack panel enter"><b>Possible matches</b><small>Open a record to check it. Matching phone or email adds an enquiry to the existing lead.</small>{matches.map((l:any)=><button className="act" type="button" key={l.id} onClick={()=>open(l.id)}>{l.leadName} · {l.leadPhoneNumber} · {l.leadEmail}</button>)}</div>}
  <div className="pair"><label>Source<select name="source">{options(sources)}</select></label><label>Priority<select name="priority">{options(["Medium","Low","High","Urgent"])}</select></label>
- <Field label="Campaign" name="campaign"/><Field label="Sales team" name="team"/></div>
+ <Field label="Property / mailing address" name="address"/><Field label="Campaign" name="campaign"/><Field label="Sales team" name="team"/></div>
  <RequirementFields projects={projects.data}/><SocialFields/>
  <label>Enquiry notes<textarea name="notes"/></label>
  <div><input type="checkbox" name="consent" id="new-consent"/> <label style={{display:"inline"}} htmlFor="new-consent">Customer agreed to follow-ups and ad measurement</label></div>

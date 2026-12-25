@@ -564,7 +564,7 @@ export async function startServer() {
   startJobWorker()
   startOutreach()
   startEstateScheduler()
-  return httpServer.listen(env.PORT, () => {
+  return httpServer.listen(env.PORT, process.env.HOST || "0.0.0.0", () => {
     console.log(`MooNsEstate API listening on http://127.0.0.1:${env.PORT}`)
   })
 }

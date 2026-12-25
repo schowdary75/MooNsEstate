@@ -286,14 +286,15 @@ export function ProjectsPage() {
           {canManage && <Button onClick={() => { setPreview(null); setGeneratorOpen(true) }}><Sparkles /> Generate inventory</Button>}
         </section>
 
-        <section className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+        <details><summary className="cursor-pointer text-sm font-semibold">Project totals and values</summary><section className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
           {metrics.map(([label, value]) => <Card key={String(label)}><CardContent className="px-3 py-2"><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</p><p className="mt-1 text-base font-semibold">{value}</p></CardContent></Card>)}
-        </section>
+        </section></details>
 
         <Tabs defaultValue="inventory" className="space-y-5">
           <TabsList className="h-auto w-full justify-start overflow-x-auto bg-zinc-100 p-1">
             <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="inventory">Inventory</TabsTrigger>
+            <TabsTrigger value="inventory">Availability</TabsTrigger>
+            <TabsTrigger value="floors">Floor register</TabsTrigger>
             <TabsTrigger value="pricing">Pricing</TabsTrigger>
             <TabsTrigger value="media">Media</TabsTrigger>
             <TabsTrigger value="documents">Documents</TabsTrigger>
@@ -308,6 +309,25 @@ export function ProjectsPage() {
             </div>
           </TabsContent>
           <TabsContent value="inventory">{inventory.isPending?<Skeleton className="h-52"/>:inventory.isError?<p>Could not load inventory.</p>:<Stock key={selectedProjectId} project={selectedProject} structures={inventory.data?.structures||[]} deals={deals.data||[]} canManage={canManage}/>}</TabsContent>
+          <TabsContent value="floors" className="space-y-5">
+            {inventory.isPending ? <Skeleton className="h-80" /> : (inventory.data?.structures || []).map((structure) => (
+              <Card key={structure.id}>
+                <CardHeader className="flex-row items-center justify-between"><div><CardTitle>{structure.name}</CardTitle><CardDescription>{structure.kind} · {structure.totalLevels || "No"} levels · {structure.levels.reduce((sum, level) => sum + level.units.length, 0) + structure.unlevelledUnits.length} units</CardDescription></div><Badge variant="outline">{structure.kind}</Badge></CardHeader>
+                <CardContent className="space-y-3">
+                  {structure.levels.map((level) => (
+                    <div key={level.id} className="grid gap-3 rounded-lg border border-black/10 p-3 md:grid-cols-[100px_1fr]">
+                      <div><p className="text-xs font-bold uppercase text-muted-foreground">Floor</p><p className="font-display text-2xl">{level.levelNumber}</p><p className="text-xs text-muted-foreground">{level.units.length} units</p></div>
+                      <div className="flex flex-wrap gap-2">
+                        {level.units.map((unit) => <div key={unit.id} className={`min-w-28 rounded-lg border p-2 ${statusTone[unit.status] || ""}`}><p className="font-mono text-sm font-bold">#{unit.unitNumber}</p><p className="text-[10px]">{unit.unitType || "Unit"} · {unit.carpetArea || "—"} sq.ft.</p><p className="mt-1 text-[10px] font-semibold">{unit.status}</p></div>)}
+                      </div>
+                    </div>
+                  ))}
+                  {structure.unlevelledUnits.length > 0 && <div className="flex flex-wrap gap-2">{structure.unlevelledUnits.map((unit) => <Badge key={unit.id} variant="outline">#{unit.unitNumber} · {unit.status}</Badge>)}</div>}
+                </CardContent>
+              </Card>
+            ))}
+            {!inventory.isPending && !inventory.data?.structures.length && <Card><CardContent className="grid min-h-64 place-items-center p-8 text-center"><div><Grid3X3 className="mx-auto size-10 text-muted-foreground" /><CardTitle className="mt-3">No operational inventory yet</CardTitle><p className="mt-2 text-sm text-muted-foreground">Generate every flat in the tower from one template.</p>{canManage && <Button className="mt-4" onClick={() => setGeneratorOpen(true)}><Sparkles /> Generate inventory</Button>}</div></CardContent></Card>}
+          </TabsContent>
           <TabsContent value="pricing"><UnitRegister structures={inventory.data?.structures || []} mode="pricing" /></TabsContent>
           <TabsContent value="media"><EmptyWorkspace icon={Images} title="Project media library" description="Project photography, videos, virtual tours and floor plans remain linked to the marketing listing during compatibility migration." /></TabsContent>
           <TabsContent value="documents"><EmptyWorkspace icon={FileText} title="Project documents" description="RERA certificates, approvals, brochures and agreement templates are organized here." /></TabsContent>

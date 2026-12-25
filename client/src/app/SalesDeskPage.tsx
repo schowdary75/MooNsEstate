@@ -148,8 +148,12 @@ export function SalesDeskPage() {
     onError: (error) => toast.error(errorMessage(error)),
   })
   const action = useMutation({
-    mutationFn: async ({ deal, type }: { deal: Deal; type: "reserve" | "execute" | "cancel" | "payment" }) => {
+    mutationFn: async ({ deal, type }: { deal: Deal; type: "reserve" | "book" | "execute" | "cancel" | "payment" }) => {
       if (type === "reserve") return api.post(`/v1/deals/${deal.id}/reserve`)
+      if(type==="book"){
+        if (!confirm("Approve this booking?")) throw new Error("Booking cancelled")
+        return api.post(`/v1/deals/${deal.id}/book`)
+      }
       if (type === "execute") {
         const agreementNumber = window.prompt("Agreement number")
         if (!agreementNumber) throw new Error("Agreement execution cancelled")
@@ -180,6 +184,7 @@ export function SalesDeskPage() {
       ])
       toast.success(
         variables.type === "reserve" ? "Unit reserved"
+          : variables.type === "book" ? "Booking approved"
           : variables.type === "execute" ? "Agreement executed and unit sold"
             : variables.type === "cancel" ? "Deal cancelled and availability reversed"
               : "Collection recorded",
@@ -214,7 +219,7 @@ export function SalesDeskPage() {
             <TableHeader><TableRow><TableHead>Deal</TableHead><TableHead>Status</TableHead><TableHead>Unit</TableHead><TableHead className="text-right">Net sale</TableHead><TableHead className="text-right">Commission</TableHead><TableHead>Agreement</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
             <TableBody>
               {(deals.data || []).map((deal) => {
-                return <TableRow key={deal.id}><TableCell className="font-mono text-xs">{deal.dealNumber}</TableCell><TableCell><Badge variant={deal.status === "Cancelled" ? "destructive" : "outline"}>{deal.status}</Badge></TableCell><TableCell><p className="font-semibold">#{deal.unitNumber || deal.unitId.slice(0, 8)}</p><p className="text-xs text-muted-foreground">{deal.projectName || "Project"} · {deal.structureName || "Inventory"}</p></TableCell><TableCell className="text-right font-semibold">{money(deal.netSaleValue)}</TableCell><TableCell className="text-right">{money(deal.agencyCommission)}</TableCell><TableCell>{deal.agreementNumber || "—"}</TableCell><TableCell><div className="flex justify-end gap-1">{deal.status === "Draft" && <Button size="sm" variant="outline" onClick={() => action.mutate({ deal, type: "reserve" })}><Handshake /> Reserve</Button>}{canExecute && ["Draft", "Reserved","Booked"].includes(deal.status) && <Button size="sm" onClick={() => action.mutate({ deal, type: "execute" })}><FileCheck2 /> Execute</Button>}{canCollect && deal.status === "AgreementExecuted" && <Button size="sm" variant="outline" onClick={() => action.mutate({ deal, type: "payment" })}><BanknoteArrowDown /> Receipt</Button>}{canExecute && !["Cancelled"].includes(deal.status) && <Button size="icon" variant="ghost" aria-label={`Cancel ${deal.dealNumber}`} onClick={() => action.mutate({ deal, type: "cancel" })}><RotateCcw /></Button>}</div></TableCell></TableRow>
+                return <TableRow key={deal.id}><TableCell className="font-mono text-xs">{deal.dealNumber}</TableCell><TableCell><Badge variant={deal.status === "Cancelled" ? "destructive" : "outline"}>{deal.status}</Badge></TableCell><TableCell><p className="font-semibold">#{deal.unitNumber || deal.unitId.slice(0, 8)}</p><p className="text-xs text-muted-foreground">{deal.projectName || "Project"} · {deal.structureName || "Inventory"}</p></TableCell><TableCell className="text-right font-semibold">{money(deal.netSaleValue)}</TableCell><TableCell className="text-right">{money(deal.agencyCommission)}</TableCell><TableCell>{deal.agreementNumber || "—"}</TableCell><TableCell><div className="flex justify-end gap-1">{deal.status === "Draft" && <Button size="sm" variant="outline" onClick={() => action.mutate({ deal, type: "reserve" })}><Handshake /> Reserve</Button>}{canExecute && deal.status==="Reserved" && <Button size="sm" onClick={()=> action.mutate({ deal, type:"book" })}>Approve booking</Button>}{canExecute && deal.status==="Booked" && <Button size="sm" onClick={() => action.mutate({ deal, type: "execute" })}><FileCheck2 /> Execute</Button>}{canCollect && deal.status === "AgreementExecuted" && <Button size="sm" variant="outline" onClick={() => action.mutate({ deal, type: "payment" })}><BanknoteArrowDown /> Receipt</Button>}{canExecute && !["Cancelled"].includes(deal.status) && <Button size="icon" variant="ghost" aria-label={`Cancel ${deal.dealNumber}`} onClick={() => action.mutate({ deal, type: "cancel" })}><RotateCcw /></Button>}</div></TableCell></TableRow>
               })}
               {!deals.isPending && !deals.data?.length && <TableRow><TableCell colSpan={7} className="h-32 text-center text-muted-foreground">No transactional deals yet.</TableCell></TableRow>}
             </TableBody>
