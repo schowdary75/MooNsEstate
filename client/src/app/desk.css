@@ -815,3 +815,16 @@
     height: 360px;
   }
 }
+
+.estate .model-style {
+ position:absolute;
+ top:54px;
+ right:14px;
+ background:rgba(255,255,255,.94);
+ box-shadow:0 3px 10px #14203912;
+ font-weight:600;
+}
+.estate .model .viewport{
+ height:clamp(440px,56vh,720px);
+}
+.estate .model .controls{justify-content:center;flex-wrap:wrap}

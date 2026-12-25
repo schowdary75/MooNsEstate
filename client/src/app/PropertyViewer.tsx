@@ -3,11 +3,12 @@ import * as T from "three"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { Minus, Plus, RotateCcw, Maximize, Layers3 } from "lucide-react"
-import { buildProperty, type Unit3D } from "./property-model"
+import { architecture, lots } from "./architecture"
+import { buildFromPlan, buildProperty, type Unit3D } from "./property-model"
 
 function release(group: T.Object3D) {
   group.traverse((node) => {
-    if (node instanceof T.Mesh) {
+    if (node instanceof T.Mesh || node instanceof T.LineSegments) {
       node.geometry.dispose()
       if (node instanceof T.InstancedMesh) node.dispose()
       for (const mat of Array.isArray(node.material) ? node.material : [node.material]) {
@@ -32,8 +33,23 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
     [hover, hint] = useState("")
   const actions = useRef<(command: string) => void>(() => {})
   const model = interior ? selected.modelUrl : null
+  const mapped = !!selected.footprint?.length
+  const [simple, setSimple] = useState(false)
+  const towers = !interior && !units.some((u) => /plot|villa|land parcel/i.test(u.kind + " " + u.unitType))
+  const detailed = towers && !simple
   const signature = JSON.stringify([
-    units.map((u) => [u.id, u.block, u.unitNumber, u.status, u.level, u.kind, u.unitType, u.bedrooms]),
+    units.map((u) => [
+      u.id,
+      u.block,
+      u.unitNumber,
+      u.status,
+      u.level,
+      u.kind,
+      u.footprint,
+      u.unitType,
+      u.bedrooms,
+    ]),
+    detailed,
     selected.id,
     visible,
     interior,
@@ -71,14 +87,17 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
     sun.shadow.mapSize.set(1536, 1536)
     sun.shadow.bias = -0.0004
     scene.add(sun, new T.HemisphereLight(0xf2f7ff, 0xffebd5, 1.88))
-    const mode = interior ? "unit" : "project"
-    const { group, parts, mesh } = buildProperty(
-      interior ? [selected] : units,
-      selected,
-      interior,
-      new Set(visible),
-      cut,
-    )
+    const mode = (mapped ? "plan" : "") + (interior ? "unit" : "project")
+    const site = detailed ? architecture(lots(units, mapped), selected, new Set(visible), cut) : null
+    const { group, parts, mesh } =
+      site ||
+      (mapped ? buildFromPlan : buildProperty)(
+        interior ? [selected] : units,
+        selected,
+        interior,
+        new Set(visible),
+        cut,
+      )
     const render = () => renderer.render(scene, camera)
     let span = 1
     const resize = () => {
@@ -96,7 +115,14 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
       const previous = restore && last.current?.mode === mode ? last.current : null
       controls.target.set(0, 0, 0)
       camera.position
-        .copy(previous?.direction || (interior ? new T.Vector3(4, 12, 9) : new T.Vector3(5, 5, 10)))
+        .copy(
+          previous?.direction ||
+            (interior
+              ? new T.Vector3(4, 12, 9)
+              : detailed
+                ? new T.Vector3(5, 4.8, 12)
+                : new T.Vector3(5, 5, 10)),
+        )
         .normalize()
         .multiplyScalar(span * 2)
       camera.zoom = previous?.zoom || 1
@@ -110,7 +136,7 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
       if (bounds.isEmpty()) throw Error()
       group.position.sub(bounds.getCenter(new T.Vector3()))
       const size = bounds.getSize(new T.Vector3())
-      span = Math.max(0.1, size.length() * (interior ? 1.04 : 1.11))
+      span = Math.max(0.1, size.length() * (interior ? 1.04 : detailed ? 0.99 : 1.11))
       sun.position
         .set(-4, 9, 5)
         .normalize()
@@ -125,7 +151,10 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
       })
       sun.shadow.camera.updateProjectionMatrix()
       camera.far = span * 30
-      const plane = new T.Mesh(new T.PlaneGeometry(span * 6, span * 6), new T.ShadowMaterial({ opacity: 0.135 }))
+      const plane = new T.Mesh(
+        new T.PlaneGeometry(span * 6, span * 6),
+        new T.ShadowMaterial({ opacity: 0.135 }),
+      )
       plane.rotation.x = -Math.PI / 2
       plane.position.y = -size.y / 2 - 0.01
       plane.receiveShadow = true
@@ -145,7 +174,8 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
         .then(async (r) => {
           if (!r.ok || Number(r.headers.get("content-length")) > 30000000) throw Error()
           const buffer = await r.arrayBuffer()
-          if (buffer.byteLength > 30000000 || new DataView(buffer).getUint32(0, true) !== 0x46546c67) throw Error()
+          if (buffer.byteLength > 30000000 || new DataView(buffer).getUint32(0, true) !== 0x46546c67)
+            throw Error()
           const gltf = await new GLTFLoader(manager).parseAsync(buffer, "")
           if (abort.signal.aborted) {
             release(gltf.scene)
@@ -172,6 +202,18 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
         ),
         camera,
       )
+      if (site) {
+        const hit = ray.intersectObjects(site.shells, false)[0]
+        // Broad floor shells keep pointer movement independent of the number of window panes.
+        if (e.type === "pointerup") {
+          const detail = ray.intersectObject(site.mesh, false)[0]
+          if (detail?.instanceId !== undefined && (!hit || detail.distance < hit.distance))
+            return site.mesh.userData.owners[detail.instanceId] as Unit3D | undefined
+        }
+        return hit?.object.userData.unit as Unit3D | undefined
+      }
+      if (mapped)
+        return ray.intersectObjects(group.children, false)[0]?.object.userData.unit as Unit3D | undefined
       const hit = ray.intersectObject(mesh, false)[0]
       if (hit?.instanceId !== undefined) return parts[hit.instanceId].unit
     }
@@ -227,11 +269,31 @@ export default function PropertyViewer({ units, selected, visible, interior, pic
         {hover ||
           (model
             ? "Linked 3D model"
-            : interior
-              ? "Illustrative layout · not to scale"
-              : "Schematic site · live availability")}
+            : mapped
+              ? interior
+                ? "Imported footprint · indicative wall height"
+                : (detailed ? "Illustrative façade · " : "Plan footprints · ") +
+                  units.filter(
+                    (u) => u.footprint && visible.includes(u.id) && (!cut || u.level <= selected.level),
+                  ).length +
+                  " shown · " +
+                  units.filter((u) => !u.footprint).length +
+                  " unmapped"
+              : interior
+                ? "Illustrative layout · not to scale"
+                : "Schematic site · live availability")}
       </div>
       {issue && <div className="unavailable">{issue}</div>}
+      {towers && (
+        <button
+          type="button"
+          className="act model-style"
+          aria-pressed={simple}
+          onClick={() => setSimple(!simple)}
+        >
+          {simple ? "Building view" : "Status view"}
+        </button>
+      )}
       <div className="controls">
         {!interior && (
           <button className="act" aria-pressed={cut} onClick={() => setCut(!cut)}>
